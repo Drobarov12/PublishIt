@@ -6,12 +6,14 @@ using PublishIt.Core.Configuration;
 using PublishIt.Core.Http;
 using PublishIt.Database;
 using PublishIt.Host;
+using PublishIt.Rest;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddPublishItCore();
 builder.Services.AddPublishItDatabase();
 builder.Services.AddHostedService<StartupTasks>();
+builder.Services.AddPublishItRest(); // after StartupTasks: schema cache loads once migrations are applied
 
 builder.Services.AddCors();
 builder.Services.AddOptions<CorsOptions>().Configure<PublishItOptions>((cors, o) =>
@@ -46,6 +48,7 @@ app.UseMiddleware<PublishItAuthMiddleware>();
 
 app.MapHealthEndpoints();
 app.MapSystemEndpoints();
+app.MapRestEndpoints();
 
 await app.RunAsync();
 return 0;

@@ -4,7 +4,7 @@ A small, self-hosted backend platform inspired by [Supabase](https://github.com/
 One deployment = one project: a PostgreSQL database with an instant REST API, authentication,
 row level security, file storage, realtime subscriptions and a minimal web dashboard (Studio).
 
-> Status: **in development**. M0 + M1 done (skeleton, migrations, request pipeline). Design docs in [`docs/`](docs/README.md); test instructions per milestone in [`docs/milestones/`](docs/milestones/).
+> Status: **in development**. M0–M2 done (skeleton, migrations, request pipeline, REST read). Design docs in [`docs/`](docs/README.md); test instructions per milestone in [`docs/milestones/`](docs/milestones/).
 
 ## What's in the MVP
 

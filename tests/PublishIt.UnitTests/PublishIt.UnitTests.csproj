@@ -21,6 +21,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\PublishIt.Core\PublishIt.Core.csproj" />
     <ProjectReference Include="..\..\src\PublishIt.Database\PublishIt.Database.csproj" />
+    <ProjectReference Include="..\..\src\PublishIt.Rest\PublishIt.Rest.csproj" />
   </ItemGroup>
 
 </Project>

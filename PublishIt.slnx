@@ -3,6 +3,7 @@
     <Project Path="src/PublishIt.Core/PublishIt.Core.csproj" />
     <Project Path="src/PublishIt.Database/PublishIt.Database.csproj" />
     <Project Path="src/PublishIt.Host/PublishIt.Host.csproj" />
+    <Project Path="src/PublishIt.Rest/PublishIt.Rest.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/PublishIt.IntegrationTests/PublishIt.IntegrationTests.csproj" />

@@ -30,6 +30,7 @@ public sealed partial class PublishItOptions
     public string? ServiceRoleKey { get; init; }
 
     public IReadOnlyList<string> RestSchemas { get; init; } = ["public"];
+    public int RestMaxRows { get; init; } = 1000;
     public bool AutoEnableRls { get; init; } = true;
     public bool MigrateOnStart { get; init; } = true;
     public IReadOnlyList<string> CorsOrigins { get; init; } = ["*"];
@@ -54,6 +55,7 @@ public sealed partial class PublishItOptions
             AnonKey = NullIfEmpty(c["PUBLISHIT_ANON_KEY"]),
             ServiceRoleKey = NullIfEmpty(c["PUBLISHIT_SERVICE_ROLE_KEY"]),
             RestSchemas = List(c, "PUBLISHIT_REST_SCHEMAS", d.RestSchemas),
+            RestMaxRows = Int(c, "PUBLISHIT_REST_MAX_ROWS", d.RestMaxRows),
             AutoEnableRls = Bool(c, "PUBLISHIT_AUTO_ENABLE_RLS", d.AutoEnableRls),
             MigrateOnStart = Bool(c, "PUBLISHIT_MIGRATE_ON_START", d.MigrateOnStart),
             CorsOrigins = List(c, "PUBLISHIT_CORS_ORIGINS", d.CorsOrigins),
@@ -79,6 +81,8 @@ public sealed partial class PublishItOptions
             errors.Add("PUBLISHIT_JWT_EXPIRY must be between 60 and 604800 seconds.");
         if (!TimeoutPattern().IsMatch(DbStatementTimeout))
             errors.Add("PUBLISHIT_DB_STATEMENT_TIMEOUT must look like '8s', '500ms', '2min' or '0'.");
+        if (RestMaxRows < 1)
+            errors.Add("PUBLISHIT_REST_MAX_ROWS must be at least 1.");
         if (RestSchemas.Count == 0)
             errors.Add("PUBLISHIT_REST_SCHEMAS must contain at least one schema.");
         foreach (var s in RestSchemas)
