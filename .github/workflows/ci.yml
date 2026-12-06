@@ -9,9 +9,9 @@ jobs:
   build-and-test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
 
@@ -22,16 +22,16 @@ jobs:
         run: dotnet build --no-restore -c Release
 
       - name: Unit tests
-        run: dotnet test tests/PublishIt.UnitTests --no-build -c Release
+        run: dotnet test tests/PublishIt.UnitTests --no-build -c Release --logger GitHubActions
 
       # Docker is available on ubuntu runners, so Testcontainers starts postgres:17.
       - name: Integration tests
-        run: dotnet test tests/PublishIt.IntegrationTests --no-build -c Release
+        run: dotnet test tests/PublishIt.IntegrationTests --no-build -c Release --logger GitHubActions
 
   docker-image:
     runs-on: ubuntu-latest
     needs: build-and-test
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Build image
         run: docker build -t publishit:ci .

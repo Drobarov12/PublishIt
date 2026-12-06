@@ -5,6 +5,9 @@ Answer here or in chat, and I'll update the decision log.
 
 ## Q-001: How do you want to run Postgres for development and tests? {#q-001}
 
+> **Update:** GitHub Actions runs the integration tests against real Postgres on every push. They passed for M0+M1
+> (run 47703500021). So this question is about **local** development comfort (`dotnet run`, debugging), not correctness.
+
 **Context:** this machine has no Docker, no WSL and no local Postgres. The integration tests (31 of them) need a
 real Postgres, and so does `dotnet run`. I tried to start a portable Postgres from a temporary folder, but that
 was blocked by the permission settings, so I didn't continue.

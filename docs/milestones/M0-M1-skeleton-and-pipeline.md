@@ -1,7 +1,7 @@
 # M0 + M1: Skeleton, Database Foundation & Request Pipeline
 
-Status: **Implemented**, 2026-12-06. Unit tests pass (45). Integration tests are written (31) but **not run yet** on
-the dev machine, because neither Docker nor Postgres is installed there (see [questions](../questions.md#q-001)).
+Status: **Implemented**, 2026-12-06. Unit tests pass (45). Integration tests (31) **pass in CI** (GitHub Actions,
+real postgres:17). Not run locally yet, because the dev machine has no Docker or Postgres ([Q-001](../questions.md#q-001)).
 
 ## What was built
 
