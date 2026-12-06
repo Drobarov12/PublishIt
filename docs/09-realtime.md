@@ -7,7 +7,6 @@ MVP features: **Postgres Changes** and **Broadcast**. Presence is *Later*.
 ## Protocol — D-010 (our own)
 
 A simple JSON protocol, designed for us and implemented by `@publishit/client` ([14](14-client-sdk.md)).
-It is not compatible with supabase-js realtime, and that is intended.
 
 Every message is one JSON text frame:
 

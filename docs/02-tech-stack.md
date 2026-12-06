@@ -25,7 +25,7 @@ advantage for Realtime, and ASP.NET Core covers HTTP, WebSockets, auth and rate 
 | Data access | Raw Npgsql + **Dapper** for internal tables | REST generates dynamic SQL, so an ORM doesn't help there. EF Core is *not* used (D-005) |
 | JSON | System.Text.Json | Postgres builds most JSON itself (`json_agg`), so we mostly stream it through |
 | JWT | `Microsoft.IdentityModel.JsonWebTokens` | Issue + validate HS256/ES256 |
-| Password hashing | **BCrypt.Net-Next** (bcrypt) | GoTrue-compatible, so we can import Supabase users (D-006) |
+| Password hashing | **BCrypt.Net-Next** (bcrypt) | Proven and simple (D-006) |
 | Migrations | Plain `.sql` files + small runner (or **DbUp**) | The SQL is the product, so keep it visible |
 | Storage S3 | AWSSDK.S3 (works with MinIO, R2 and similar) | Behind an `IStorageBackend` interface |
 | Email | MailKit (SMTP) | Mailpit for local dev |
@@ -62,7 +62,6 @@ PublishIt/
 ├─ tests/
 │  ├─ PublishIt.Rest.Tests/      # unit tests (parser, SQL builder)
 │  ├─ PublishIt.IntegrationTests/ # Testcontainers: HTTP → Postgres end-to-end
-│  └─ compat/                    # supabase-js test suite (Node) against a running PublishIt
 ├─ docker/
 │  ├─ docker-compose.yml
 │  └─ postgres/                  # postgres config (wal_level=logical)

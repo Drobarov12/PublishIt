@@ -13,8 +13,7 @@ Like Supabase's classic model, there are two project keys. Both are **long-lived
 
 The keys are generated at first start (or from env) and shown in Studio → Settings.
 
-> Decided (D-008): the classic model, because supabase-js and all tutorials support it. Supabase's newer opaque
-> "publishable/secret" keys and asymmetric signing are *Later*.
+> Decided (D-008): this simple two-key model. Opaque "publishable/secret" keys and asymmetric signing are *Later*.
 
 ## Headers
 
@@ -99,8 +98,9 @@ the only other consumer that needs to verify tokens is user code. They can verif
 Every module returns errors like this:
 
 ```json
-{ "code": "PGRST116", "message": "...", "details": "...", "hint": null }
+{ "code": "PI-REST-406", "message": "...", "details": "...", "hint": null }
 ```
 
 - Postgres errors map to HTTP status (for example `23505` unique violation → 409, `42501` insufficient privilege → 401/403, `P0001` raise → 400).
-- Where supabase-js checks specific codes, we use the same codes (D-002).
+- Our own codes: `PI-<MODULE>-<NNN>` for PublishIt errors. Postgres SQLSTATE codes (for example `23505`) are passed through as-is.
+- The full list of codes lives in `docs/errors.md`, created during M1.

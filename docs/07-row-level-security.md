@@ -33,7 +33,7 @@ GRANT EXECUTE ON FUNCTION auth.jwt(), auth.uid(), auth.role(), auth.email()
   TO anon, authenticated, service_role;
 ```
 
-These names match Supabase, so existing Supabase policies work unchanged.
+These names match Supabase, so policies from the existing Supabase project can be copied over almost unchanged ([15](15-migration-from-supabase.md)).
 
 ## Policy patterns (to include in docs/templates)
 

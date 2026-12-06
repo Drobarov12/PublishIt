@@ -7,7 +7,7 @@ Each doc is one piece of the system. Docs are living: update them when a decisio
 
 | # | Doc | What it covers |
 |---|---|---|
-| 00 | [Vision & Scope](00-vision-and-scope.md) | Goals, non-goals, MVP feature list, Supabase compatibility goal |
+| 00 | [Vision & Scope](00-vision-and-scope.md) | Goals, non-goals, MVP feature list |
 | 01 | [Architecture](01-architecture.md) | Components, how a request flows, structural options (monolith vs services) |
 | 02 | [Tech Stack](02-tech-stack.md) | .NET and alternatives, libraries, solution layout options |
 | 03 | [Database Foundation](03-database.md) | Postgres setup, schemas, roles, migrations |
@@ -19,9 +19,10 @@ Each doc is one piece of the system. Docs are living: update them when a decisio
 | 09 | [Realtime](09-realtime.md) | WebSocket protocol, Postgres changes via logical replication, broadcast |
 | 10 | [Studio](10-studio.md) | Dashboard screens and the Meta API it uses |
 | 11 | [Configuration & Deployment](11-deployment.md) | Env vars, Docker Compose, production notes |
-| 12 | [Testing Strategy](12-testing.md) | Unit, integration, compatibility tests |
+| 12 | [Testing Strategy](12-testing.md) | Unit, integration, security and SDK tests |
 | 13 | [Roadmap & Milestones](13-roadmap.md) | Build order for the MVP and what comes after |
 | 14 | [Client SDK](14-client-sdk.md) | `@publishit/client`: our TypeScript SDK, including realtime |
+| 15 | [Migration from Supabase](15-migration-from-supabase.md) | Moving the existing app: migrate users on login, upload local data |
 | — | [Decision Log](decisions.md) | All open and closed decisions in one place |
 
 ## Conventions

@@ -1,6 +1,6 @@
 # 05 – REST API (PostgREST-style)
 
-Base path: `/rest/v1`. The goal is enough PostgREST compatibility that **supabase-js** `from(...).select/insert/update/delete/rpc` works.
+Base path: `/rest/v1`. The URL grammar is **inspired by PostgREST** because it is a proven design. We are not bound to it (D-002b) and may simplify or change details.
 
 ## Components
 
@@ -78,14 +78,14 @@ Response header `Content-Range: 0-19/137` (the total only with `Prefer: count=ex
 | `resolution=merge-duplicates` / `ignore-duplicates` | Upsert behavior (with `on_conflict=col`) |
 
 ### Single object
-`Accept: application/vnd.pgrst.object+json` returns an object instead of an array. 0 or more than 1 rows return 406.
+`Accept: application/vnd.publishit.object+json` returns an object instead of an array. 0 or more than 1 rows return 406.
 
 ## SQL generation (example)
 
 `GET /rest/v1/todos?select=id,title&done=eq.false&order=id.desc&limit=10`
 
 ```sql
-WITH pgrst_source AS (
+WITH _source AS (
   SELECT "todos"."id", "todos"."title"
   FROM "public"."todos"
   WHERE "todos"."done" = $1
@@ -94,7 +94,7 @@ WITH pgrst_source AS (
 )
 SELECT coalesce(json_agg(_s), '[]')::text AS body,
        count(*) AS page_count
-FROM pgrst_source _s;
+FROM _source _s;
 ```
 
 Postgres builds the JSON, so .NET only streams a string. This is fast and avoids type mapping problems.
@@ -112,9 +112,9 @@ so the whole JSON body goes in as one parameter and Postgres does the type casti
 
 | Case | Status | code |
 |---|---|---|
-| Unknown table | 404 | `PGRST205` |
-| Unknown column in select/filter | 400 | `PGRST100`/`42703` |
-| Single object requested but 0/many rows | 406 | `PGRST116` |
+| Unknown table | 404 | `PI-REST-404` |
+| Unknown column in select/filter | 400 | `PI-REST-400` |
+| Single object requested but 0/many rows | 406 | `PI-REST-406` |
 | RLS denies an insert | 403 | `42501` |
 
 ## Later

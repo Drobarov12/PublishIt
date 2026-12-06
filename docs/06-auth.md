@@ -1,6 +1,6 @@
 # 06 – Auth
 
-Base path: `/auth/v1`. Endpoints and response shapes follow **GoTrue** so that `supabase.auth.*` works (D-002).
+Base path: `/auth/v1`. Endpoints are **inspired by GoTrue** (Supabase Auth), but this is our own API (D-002b).
 
 ## Data model (`auth` schema)
 
@@ -71,7 +71,7 @@ auth.one_time_tokens (
 
 ### Sign up
 1. Validate the email format and the password policy (min length, configurable).
-2. If the email exists: return the **same generic response** (no user enumeration), unless autoconfirm is on, where GoTrue returns an error. We follow GoTrue.
+2. If the email exists: return the **same generic response** (no user enumeration) when confirmation is required. With autoconfirm on, return `409 PI-AUTH-409` (the app needs to know so it can fall back to sign-in; see [15](15-migration-from-supabase.md)).
 3. Hash the password with bcrypt (cost 10–12) and insert the user.
 4. If `PUBLISHIT_AUTH_AUTOCONFIRM=true`: create a session and return tokens.
    Otherwise: create a confirmation token and send an email with a link to `/auth/v1/verify?token=...&type=signup&redirect_to=...`.
@@ -104,7 +104,7 @@ auth.one_time_tokens (
 - Never log passwords, tokens or token hashes.
 - Password change revokes the user's other sessions.
 
-> Decided (D-006): bcrypt (GoTrue-compatible, so users can be migrated from Supabase).
+> Decided (D-006): bcrypt. Users move from Supabase by migrating on login (D-012), so hash compatibility is not required.
 
 ## Later
 OAuth providers (Google, GitHub), magic link / OTP, phone/SMS, MFA (TOTP), anonymous sign-ins,

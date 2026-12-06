@@ -1,6 +1,6 @@
 # 08 – Storage
 
-Base path: `/storage/v1`. Follows the Supabase Storage API so `supabase.storage.from(bucket).upload(...)` works.
+Base path: `/storage/v1`. Inspired by the Supabase Storage API, but this is our own API (D-002b).
 
 ## Model
 
@@ -30,7 +30,7 @@ storage.objects (
 ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
 ```
 
-Helper functions (Supabase-compatible): `storage.foldername(name) → text[]`, `storage.filename(name)`, `storage.extension(name)`.
+Helper functions (same names as Supabase, so policies are easy to port): `storage.foldername(name) → text[]`, `storage.filename(name)`, `storage.extension(name)`.
 
 Example policy: each user can manage files in their own folder:
 ```sql

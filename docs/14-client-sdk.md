@@ -1,13 +1,12 @@
 # 14 – Client SDK (`publishit-js`)
 
-Decision D-002: we write **our own** TypeScript SDK. The REST, Auth and Storage HTTP APIs stay
-supabase-compatible, so **supabase-js also works** for those three. Realtime uses our own protocol (D-010),
-so realtime is only available through publishit-js.
+Decision D-002b: we write **our own** API and TypeScript SDK. Supabase is inspiration only, so there is no
+wire compatibility with supabase-js. Realtime uses our own protocol (D-010).
 
 ## Goals
 
 - One package, `@publishit/client`, that works in the browser, Node 18+, Deno and React Native (fetch + WebSocket only, no Node-only APIs).
-- An API that feels familiar to supabase-js users, but we are free to simplify it.
+- An API that feels familiar to supabase-js users, which makes porting the existing app easy, but we are free to simplify it.
 - Fully typed. Later: types generated from the DB schema (`publishit gen types`).
 - Small: no heavy dependencies, tree-shakeable.
 
@@ -74,7 +73,7 @@ Later: a .NET client (`PublishIt.Client`) for server-side C# apps.
 ## Testing
 
 - Unit: the query builder produces the expected URLs.
-- Integration: runs against a PublishIt started in Docker, in the same CI job as the compat tests ([12](12-testing.md)).
+- Integration: runs against a PublishIt started in Docker ([12](12-testing.md)).
 
 ## Later
 Type generation from the schema, a .NET client, a Dart/Flutter client, React hooks package.

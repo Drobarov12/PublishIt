@@ -10,7 +10,7 @@ The product is mostly "HTTP → SQL → Postgres security". So the most valuable
 | **Integration** | xUnit + Testcontainers (postgres:17) + `WebApplicationFactory` | Full HTTP → DB per module | Signup → login → insert todo → select returns only own todo |
 | **Security / RLS** | Same as integration | The "must never happen" list from [07](07-row-level-security.md) | User B gets 0 rows / 404 / no realtime event for A's data |
 | **SDK** | `@publishit/client` integration tests (vitest) against a running PublishIt in Docker | All features, including realtime | `pi.auth.signUp`, `pi.from().select()`, `pi.storage.upload`, `pi.realtime.channel().onChange()` |
-| **Compatibility** | Node + **supabase-js** (pinned version) against a running PublishIt in Docker | REST, Auth and Storage stay supabase-compatible (D-002) | `supabase.auth.signUp`, `from().select().eq()`, `storage.upload` |
+| **Migration** | SDK test | The on-login migration flow from [15](15-migration-from-supabase.md) is idempotent | Run the migration twice and get no duplicates. Interrupt it halfway and the retry completes |
 | **Migrations** | Integration | Apply all migrations to an empty DB. Re-running is a no-op | |
 | **Load (later)** | k6 or NBomber | REST throughput, realtime fan-out | |
 
@@ -25,11 +25,11 @@ The product is mostly "HTTP → SQL → Postgres security". So the most valuable
 
 ```
 build → unit tests → integration tests (Testcontainers, Docker available on ubuntu runners)
-      → docker build → compose up → SDK tests + compat tests (supabase-js) → publish image (on main)
+      → docker build → compose up → SDK tests → publish image (on main)
 ```
 
 ## Definition of done (per feature)
 1. Doc in `docs/` updated
 2. Unit + integration tests
 3. RLS/security tests where user data is involved
-4. SDK support + test if the feature is client-facing, and a supabase-js compat test for REST, Auth and Storage
+4. SDK support + test if the feature is client-facing

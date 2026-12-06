@@ -15,7 +15,8 @@ Build order matters. The **request pipeline + RLS** must be solid before anythin
 | **M6** | Realtime | WebSocket + own protocol, broadcast, logical replication listener, postgres_changes + RLS checks | M4 |
 | **M7** | Studio | Login, Meta API, Table editor, SQL editor, Auth users, Policies, Storage browser, Settings | M5, M6 (partially parallel from M4) |
 | **M7b** | Client SDK | `@publishit/client`: core, auth (auto refresh), rest builder, storage, realtime. Grows with each milestone from M3 onward | M3 → M6 |
-| **M8** | Hardening & release | SDK tests + supabase-js compat suite green, docs/quick-start, Docker image, example todo app, load smoke test | all |
+| **M8** | Hardening & release | SDK tests green, docs/quick-start, Docker image, example todo app, load smoke test | all |
+| **M9** | Move the real app | Recreate schema + policies, ship the app version with on-login migration, monitor, then shut down Supabase ([15](15-migration-from-supabase.md)) | M8 |
 
 ```
 M0 → M1 ─┬→ M2 ─┐
