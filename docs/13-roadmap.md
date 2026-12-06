@@ -12,9 +12,10 @@ Build order matters. The **request pipeline + RLS** must be solid before anythin
 | **M3** | Auth | auth schema, signup/token/refresh/logout/user, email confirm + recovery, admin API, rate limits | M1 |
 | **M4** | REST write + RLS | INSERT/UPDATE/DELETE/upsert, RPC, one-level embeds, `auth.*` helpers, **RLS security test suite** | M2, M3 |
 | **M5** | Storage | Schemas + policies, disk backend, upload/download/list/move/delete, signed URLs, S3 backend | M4 |
-| **M6** | Realtime | WebSocket + Phoenix subset, broadcast, logical replication listener, postgres_changes + RLS checks | M4 |
+| **M6** | Realtime | WebSocket + own protocol, broadcast, logical replication listener, postgres_changes + RLS checks | M4 |
 | **M7** | Studio | Login, Meta API, Table editor, SQL editor, Auth users, Policies, Storage browser, Settings | M5, M6 (partially parallel from M4) |
-| **M8** | Hardening & release | supabase-js compat suite green, docs/quick-start, Docker image, example todo app, load smoke test | all |
+| **M7b** | Client SDK | `@publishit/client`: core, auth (auto refresh), rest builder, storage, realtime. Grows with each milestone from M3 onward | M3 → M6 |
+| **M8** | Hardening & release | SDK tests + supabase-js compat suite green, docs/quick-start, Docker image, example todo app, load smoke test | all |
 
 ```
 M0 → M1 ─┬→ M2 ─┐

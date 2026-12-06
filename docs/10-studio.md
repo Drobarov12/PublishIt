@@ -10,7 +10,7 @@ Studio has **full power** over the database, so it needs its own login:
 - All Studio calls go to `/meta/v1/*` and `/studio-proxy/*`, and the server adds service_role privileges.
 - Option to disable Studio completely in production (`PUBLISHIT_STUDIO_ENABLED=false`).
 
-> ❓ Open (D-011): Studio users as rows in a `publishit.studio_users` table (multiple admins) vs a single env-configured admin. MVP recommendation: single admin from env.
+> Decided (D-011): a single admin from env for MVP. Multiple admins in a `publishit.studio_users` table are *Later*.
 
 ## Screens (MVP)
 
@@ -47,7 +47,7 @@ Only for Studio sessions or `service_role`. Runs on the **admin** pool.
 - After DDL, the schema reload NOTIFY fires automatically through the event trigger.
 
 ## Tech (D-004)
-Recommended: React + Vite + TypeScript, TanStack Table/Query, Monaco editor, a component kit (shadcn/ui or Mantine).
+Decided: React + Vite + TypeScript, TanStack Table/Query, Monaco editor, a component kit (shadcn/ui or Mantine).
 It is built into `studio/dist` and copied into the Host image as static files.
 
 ## Later

@@ -104,7 +104,7 @@ auth.one_time_tokens (
 - Never log passwords, tokens or token hashes.
 - Password change revokes the user's other sessions.
 
-> ❓ Open (D-006): bcrypt (GoTrue-compatible, so users can be migrated from Supabase) vs PBKDF2 (ASP.NET default). Recommendation: bcrypt.
+> Decided (D-006): bcrypt (GoTrue-compatible, so users can be migrated from Supabase).
 
 ## Later
 OAuth providers (Google, GitHub), magic link / OTP, phone/SMS, MFA (TOTP), anonymous sign-ins,

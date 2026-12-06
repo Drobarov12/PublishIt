@@ -21,6 +21,7 @@ Each doc is one piece of the system. Docs are living: update them when a decisio
 | 11 | [Configuration & Deployment](11-deployment.md) | Env vars, Docker Compose, production notes |
 | 12 | [Testing Strategy](12-testing.md) | Unit, integration, compatibility tests |
 | 13 | [Roadmap & Milestones](13-roadmap.md) | Build order for the MVP and what comes after |
+| 14 | [Client SDK](14-client-sdk.md) | `@publishit/client`: our TypeScript SDK, including realtime |
 | — | [Decision Log](decisions.md) | All open and closed decisions in one place |
 
 ## Conventions

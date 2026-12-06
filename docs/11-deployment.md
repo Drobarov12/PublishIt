@@ -15,6 +15,7 @@ All settings can be given as env vars (`PUBLISHIT_*`) or in `appsettings.json` (
 | `PUBLISHIT_ANON_KEY` / `PUBLISHIT_SERVICE_ROLE_KEY` | generated | If not set, they are generated from the secret at first start and printed once |
 | `PUBLISHIT_REST_SCHEMAS` | `public` | Exposed schemas |
 | `PUBLISHIT_REST_MAX_ROWS` | `1000` | |
+| `PUBLISHIT_AUTO_ENABLE_RLS` | `true` | Enable RLS automatically on new tables (D-007) |
 | `PUBLISHIT_AUTH_AUTOCONFIRM` | `false` | Skip email confirmation |
 | `PUBLISHIT_AUTH_SIGNUP_ENABLED` | `true` | |
 | `PUBLISHIT_AUTH_SITE_URL` | public url | Default redirect after verify |

@@ -20,7 +20,7 @@ written in Go, Elixir, Haskell and TypeScript. PublishIt aims to be one main ser
 - **G1:** Self-hosted, single project per deployment. Easy to run locally and on one VM.
 - **G2:** Secure by default. Nothing is reachable without an API key, and RLS is the primary access control.
 - **G3:** Small, readable codebase that one or two developers can fully understand.
-- **G4:** Compatible with the **supabase-js** client where it makes sense (see D-002), so we get a mature client SDK for free.
+- **G4:** Our own client SDK `@publishit/client` ([14](14-client-sdk.md)). The REST, Auth and Storage HTTP APIs also stay **supabase-js compatible** (D-002), so supabase-js works for those and doubles as a test client.
 - **G5:** Good developer experience: clear errors, a usable Studio, good docs.
 
 ## Non-goals (for MVP)
@@ -82,12 +82,13 @@ These go into [13-roadmap.md](13-roadmap.md) under *Later*.
 
 | Persona | Needs |
 |---|---|
-| **App developer** | Uses supabase-js or plain HTTP from a frontend/mobile app. Needs anon key + user login. |
+| **App developer** | Uses `@publishit/client` (or supabase-js / plain HTTP for REST, Auth, Storage) from a frontend/mobile app. Needs anon key + user login. |
 | **Backend/admin** | Uses service role key from trusted servers, writes migrations and RLS policies. |
 | **Operator** | Deploys with Docker, sets secrets, does backups of Postgres. |
 
 ## Success criteria for the MVP
 
-- A todo app built with **supabase-js** (auth + CRUD + realtime + avatar upload) works against PublishIt by only changing the URL and key.
+- A todo app built with **@publishit/client** (auth + CRUD + realtime + avatar upload) works end to end.
+- The same app's auth, CRUD and upload code also works with **supabase-js** by only changing the URL and key.
 - A user can never read another user's rows when correct RLS policies exist. This is covered by automated tests.
 - A fresh setup runs with `docker compose up` in under 2 minutes.

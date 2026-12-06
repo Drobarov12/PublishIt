@@ -64,7 +64,7 @@ USING (user_id = (SELECT auth.uid()))
 
 ## Safety features
 
-- **RLS-disabled warning:** Meta exposes `rls_enabled` per table. Studio shows a red badge. Optional auto-enable event trigger (D-007).
+- **RLS-disabled warning:** Meta exposes `rls_enabled` per table. Studio shows a red badge. An auto-enable event trigger is **on by default** (D-007).
 - **Policy tester (Later):** Studio "run as user X" that executes a query with chosen claims.
 
 ## Tests that must exist

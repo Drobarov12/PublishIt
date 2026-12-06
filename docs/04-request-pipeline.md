@@ -13,8 +13,8 @@ Like Supabase's classic model, there are two project keys. Both are **long-lived
 
 The keys are generated at first start (or from env) and shown in Studio → Settings.
 
-> ❓ Open (D-008): Supabase is moving to opaque "publishable/secret" keys and asymmetric JWT signing.
-> For the MVP we use the classic model because supabase-js and all tutorials support it. We can add the newer model later.
+> Decided (D-008): the classic model, because supabase-js and all tutorials support it. Supabase's newer opaque
+> "publishable/secret" keys and asymmetric signing are *Later*.
 
 ## Headers
 

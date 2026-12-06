@@ -50,7 +50,7 @@ pooled connections are safe to reuse. Details are in [04-request-pipeline.md](04
 
 ## Structural options
 
-The user asked to keep the structure open. Here are the realistic options. The decision is **D-001**.
+These are the options we considered. **Decided (D-001): Option A, modular monolith.**
 
 ### Option A – Modular monolith (recommended)
 
@@ -102,8 +102,7 @@ stateful and holds a replication slot.
 - A reasonable *later* step if Realtime load grows. Start with A, but keep Realtime isolated behind
   interfaces so it can move out.
 
-**Recommendation:** start with **Option A** and keep module boundaries strict, with **Option D** as the planned
-escape hatch.
+**Decision (D-001):** **Option A**, with strict module boundaries and **Option D** as the planned escape hatch.
 
 ## Cross-cutting concerns
 

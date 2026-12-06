@@ -52,7 +52,7 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public
 > Like Supabase, table privileges are wide open and **RLS is the real access control**. This is dangerous if a
 > user forgets to enable RLS. Mitigations:
 > - Studio shows a clear warning badge on tables without RLS.
-> - Option `PUBLISHIT_AUTO_ENABLE_RLS=true`: an event trigger that runs `ENABLE ROW LEVEL SECURITY` on every new table in exposed schemas (D-007).
+> - **`PUBLISHIT_AUTO_ENABLE_RLS=true` (default, D-007):** an event trigger runs `ENABLE ROW LEVEL SECURITY` on every new table in exposed schemas. A new table is therefore locked until policies are added.
 
 ## Connection pools
 
@@ -88,6 +88,7 @@ Use `NpgsqlDataSource` per pool. Max pool sizes are configurable.
 | `0006_storage_schema.sql` | `storage.buckets`, `storage.objects` + helper functions |
 | `0007_realtime.sql` | publication `publishit_realtime` |
 | `0008_schema_change_notify.sql` | Event trigger: `NOTIFY publishit_schema_reload` on DDL |
+| `0009_auto_enable_rls.sql` | Event trigger: enable RLS on new tables in exposed schemas (checks the setting in `publishit.settings`) |
 
 ## Schema change notification
 

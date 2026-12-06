@@ -1,6 +1,6 @@
 # 02 – Tech Stack
 
-> Preferred direction is .NET, but the final call is made at the end of planning (D-003, D-004).
+> Decided: .NET 10 backend (D-003), Npgsql + Dapper (D-005), React + Vite Studio (D-004).
 
 ## Backend language options
 
@@ -15,7 +15,7 @@
 **Recommendation:** .NET. Npgsql's built-in support for logical replication (`Npgsql.Replication`) is a big
 advantage for Realtime, and ASP.NET Core covers HTTP, WebSockets, auth and rate limiting out of the box.
 
-## Proposed .NET stack
+## .NET stack
 
 | Area | Choice | Why / notes |
 |---|---|---|
@@ -25,7 +25,7 @@ advantage for Realtime, and ASP.NET Core covers HTTP, WebSockets, auth and rate 
 | Data access | Raw Npgsql + **Dapper** for internal tables | REST generates dynamic SQL, so an ORM doesn't help there. EF Core is *not* used (D-005) |
 | JSON | System.Text.Json | Postgres builds most JSON itself (`json_agg`), so we mostly stream it through |
 | JWT | `Microsoft.IdentityModel.JsonWebTokens` | Issue + validate HS256/ES256 |
-| Password hashing | **BCrypt.Net-Next** (bcrypt) or ASP.NET `PasswordHasher` (PBKDF2) | bcrypt is GoTrue-compatible, so we could import Supabase users (D-006) |
+| Password hashing | **BCrypt.Net-Next** (bcrypt) | GoTrue-compatible, so we can import Supabase users (D-006) |
 | Migrations | Plain `.sql` files + small runner (or **DbUp**) | The SQL is the product, so keep it visible |
 | Storage S3 | AWSSDK.S3 (works with MinIO, R2 and similar) | Behind an `IStorageBackend` interface |
 | Email | MailKit (SMTP) | Mailpit for local dev |
@@ -40,7 +40,7 @@ advantage for Realtime, and ASP.NET Core covers HTTP, WebSockets, auth and rate 
 | **React + Vite + TypeScript** | Best ecosystem: TanStack Table, Monaco editor, shadcn/ui. Like Supabase Studio | Second language |
 | Vue / Svelte | Lighter | Same second-language cost as React |
 
-**Recommendation:** React + Vite. Studio is mostly a data grid plus a code editor, and those are best served in the
+**Decided (D-004):** React + Vite. Studio is mostly a data grid plus a code editor, and those are best served in the
 JS ecosystem. The built SPA is served as static files by the Host, so there is still only one container.
 
 ## Solution layout (for Option A – modular monolith)
@@ -57,6 +57,8 @@ PublishIt/
 │  ├─ PublishIt.Realtime/        # WebSocket server, channels, replication listener
 │  └─ PublishIt.Meta/            # schema introspection & DDL for Studio
 ├─ studio/                       # React + Vite app
+├─ clients/
+│  └─ js/                        # @publishit/client SDK (TypeScript)
 ├─ tests/
 │  ├─ PublishIt.Rest.Tests/      # unit tests (parser, SQL builder)
 │  ├─ PublishIt.IntegrationTests/ # Testcontainers: HTTP → Postgres end-to-end
@@ -75,4 +77,4 @@ PublishIt/
 - **Clean Architecture per module** (Domain/Application/Infrastructure ×5): too much ceremony for a system whose
   "domain" is mostly SQL. Not recommended.
 
-> ❓ Open (D-001 / D-003): confirm modular monolith + project-per-module layout.
+> Decided (D-001 / D-003): modular monolith with a project-per-module layout.

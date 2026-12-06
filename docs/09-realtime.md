@@ -1,55 +1,61 @@
 # 09 – Realtime
 
-Path: `wss://<host>/realtime/v1/websocket?apikey=<key>&vsn=1.0.0`
+Path: `wss://<host>/realtime/v1?apikey=<anon key>`
 
 MVP features: **Postgres Changes** and **Broadcast**. Presence is *Later*.
 
-## Protocol — D-010
+## Protocol — D-010 (our own)
 
-supabase-js `channel()` speaks the **Phoenix Channels** protocol (from Elixir). To be compatible we implement a
-subset of it in .NET. Messages are JSON:
+A simple JSON protocol, designed for us and implemented by `@publishit/client` ([14](14-client-sdk.md)).
+It is not compatible with supabase-js realtime, and that is intended.
 
-```json
-{ "topic": "realtime:room1", "event": "phx_join", "payload": { ... }, "ref": "1", "join_ref": "1" }
-```
-
-| Event (client → server) | Purpose |
-|---|---|
-| `phx_join` | Join a channel. Payload has `config` (broadcast, presence, postgres_changes) and `access_token` |
-| `phx_leave` | Leave a channel |
-| `heartbeat` (topic `phoenix`) | Keepalive, every ~25 s |
-| `access_token` | Refresh the JWT on an open channel |
-| `broadcast` | Send a broadcast message |
-
-| Event (server → client) | Purpose |
-|---|---|
-| `phx_reply` | `{status: "ok"|"error", response}` for each request with a `ref` |
-| `postgres_changes` | A database change |
-| `broadcast` | A broadcast message from another client |
-| `system` | Status messages (for example subscription ready or errors) |
-| `phx_close`, `phx_error` | Channel closed or failed |
-
-> ⚠️ Before implementing, verify the exact payload shapes against the supabase-js / realtime-js source and
-> record them in `tests/compat`. This doc is a summary, not the spec.
-
-If supabase-js compatibility turns out to be too costly, the fallback is our own simpler JSON protocol plus a small TS client (D-010).
-
-## Join payload (postgres changes)
+Every message is one JSON text frame:
 
 ```json
-{
-  "config": {
-    "broadcast": { "self": false, "ack": false },
-    "postgres_changes": [
-      { "event": "INSERT", "schema": "public", "table": "messages", "filter": "room_id=eq.5" }
-    ]
-  },
-  "access_token": "<user jwt>"
-}
+{ "type": "subscribe", "ref": "7", "channel": "room:5", "payload": { ... } }
 ```
 
-The server replies with an id for each postgres_changes subscription. Change events carry those ids so the client
-can route them.
+- `type` (required): the message kind.
+- `ref` (optional): set by the client on requests. The server echoes it in the matching `ack`.
+- `channel` (optional): channel name, free text up to 255 chars (for example `room:5`).
+
+### Client → server
+
+| type | payload | Purpose |
+|---|---|---|
+| `auth` | `{ "token": "<jwt>" }` | Set or refresh the user token for the whole connection. It can be sent at any time |
+| `subscribe` | `{ "changes": [ {schema, table, event, filter} ], "broadcast": { "self": false } }` | Join a channel. `changes` is optional |
+| `unsubscribe` | `{}` | Leave a channel |
+| `broadcast` | `{ "event": "typing", "data": { ... } }` | Send to everyone on the channel |
+| `ping` | `{}` | Keepalive (every ~25 s) |
+
+### Server → client
+
+| type | payload | Purpose |
+|---|---|---|
+| `ack` | `{ "ok": true, "subscriptions": ["s1"] }` or `{ "ok": false, "error": {code, message} }` | Reply to a request with `ref` |
+| `change` | `{ "subscription": "s1", "schema", "table", "event": "INSERT", "record": {...}, "old_record": {...}, "commit_timestamp" }` | A database change |
+| `broadcast` | `{ "event": "typing", "data": {...} }` | A broadcast from another client |
+| `pong` | `{}` | Reply to ping |
+| `token_expired` | `{}` | The JWT expired. Change events stop until a new `auth` is sent |
+| `error` | `{ code, message }` | A connection-level error (for example rate limited). The server may close afterwards |
+
+### Example session
+
+```
+→ {"type":"auth","ref":"1","payload":{"token":"eyJ..."}}
+← {"type":"ack","ref":"1","payload":{"ok":true}}
+→ {"type":"subscribe","ref":"2","channel":"room:5","payload":{
+     "changes":[{"schema":"public","table":"messages","event":"INSERT","filter":"room_id=eq.5"}],
+     "broadcast":{"self":false}}}
+← {"type":"ack","ref":"2","channel":"room:5","payload":{"ok":true,"subscriptions":["s1"]}}
+← {"type":"change","channel":"room:5","payload":{"subscription":"s1","schema":"public","table":"messages",
+     "event":"INSERT","record":{"id":42,"room_id":5,"body":"hi"},"commit_timestamp":"2026-12-06T18:00:00Z"}}
+```
+
+- `event` can be `INSERT`, `UPDATE`, `DELETE` or `*`.
+- Without an `auth` message, the connection uses the apikey's role (`anon`).
+- The protocol version is in the URL path, so a future `/realtime/v2` can change the format without breaking old clients.
 
 ## Postgres Changes — how it works
 
