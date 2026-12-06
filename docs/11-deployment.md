@@ -1,0 +1,83 @@
+# 11 – Configuration & Deployment
+
+## Configuration (environment variables)
+
+All settings can be given as env vars (`PUBLISHIT_*`) or in `appsettings.json` (`PublishIt:*`). Secrets come only from env or a mounted secret file.
+
+| Variable | Default | Description |
+|---|---|---|
+| `PUBLISHIT_PUBLIC_URL` | `http://localhost:8000` | External base URL (used in emails, `iss`, signed URLs) |
+| `PUBLISHIT_DB_HOST/PORT/NAME` | `db/5432/postgres` | |
+| `PUBLISHIT_DB_AUTHENTICATOR_PASSWORD` | — (required) | Password for the `authenticator` role |
+| `PUBLISHIT_DB_ADMIN_PASSWORD` | — (required) | Password for `publishit_admin` |
+| `PUBLISHIT_JWT_SECRET` | — (required, ≥32 chars) | Signs access tokens, API keys, signed URLs |
+| `PUBLISHIT_JWT_EXPIRY` | `3600` | Access token lifetime (seconds) |
+| `PUBLISHIT_ANON_KEY` / `PUBLISHIT_SERVICE_ROLE_KEY` | generated | If not set, they are generated from the secret at first start and printed once |
+| `PUBLISHIT_REST_SCHEMAS` | `public` | Exposed schemas |
+| `PUBLISHIT_REST_MAX_ROWS` | `1000` | |
+| `PUBLISHIT_AUTH_AUTOCONFIRM` | `false` | Skip email confirmation |
+| `PUBLISHIT_AUTH_SIGNUP_ENABLED` | `true` | |
+| `PUBLISHIT_AUTH_SITE_URL` | public url | Default redirect after verify |
+| `PUBLISHIT_AUTH_REDIRECT_ALLOWLIST` | — | Comma-separated allowed `redirect_to` URLs/globs |
+| `PUBLISHIT_SMTP_HOST/PORT/USER/PASS/FROM` | — | Email |
+| `PUBLISHIT_STORAGE_BACKEND` | `disk` | `disk` or `s3` |
+| `PUBLISHIT_STORAGE_PATH` | `/data/storage` | For disk |
+| `PUBLISHIT_S3_ENDPOINT/REGION/BUCKET/ACCESS_KEY/SECRET_KEY` | — | For s3 |
+| `PUBLISHIT_STORAGE_MAX_FILE_SIZE` | `52428800` | 50 MB |
+| `PUBLISHIT_REALTIME_ENABLED` | `true` | |
+| `PUBLISHIT_REALTIME_MAX_CONNECTIONS` | `10000` | |
+| `PUBLISHIT_STUDIO_ENABLED` | `true` | |
+| `PUBLISHIT_STUDIO_USERNAME/PASSWORD` | — | Required if Studio is enabled |
+| `PUBLISHIT_MIGRATE_ON_START` | `true` | |
+| `PUBLISHIT_CORS_ORIGINS` | `*` | |
+
+Startup **fails fast** if a required secret is missing or weak.
+
+## Docker Compose (target shape)
+
+```yaml
+services:
+  db:
+    image: postgres:17
+    command: ["postgres", "-c", "wal_level=logical", "-c", "max_replication_slots=10",
+              "-c", "max_wal_senders=10", "-c", "max_slot_wal_keep_size=2GB"]
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes: [ "db-data:/var/lib/postgresql/data", "./docker/postgres/init:/docker-entrypoint-initdb.d" ]
+    healthcheck: { test: ["CMD", "pg_isready", "-U", "postgres"], interval: 5s }
+
+  publishit:
+    image: publishit:latest           # API + Studio static files
+    depends_on: { db: { condition: service_healthy } }
+    ports: [ "8000:8080" ]
+    env_file: .env
+    volumes: [ "storage-data:/data/storage" ]
+
+  mailpit:                            # dev only
+    image: axllent/mailpit
+    ports: [ "8025:8025" ]
+
+  # minio:                           # optional, for testing the S3 backend
+volumes: { db-data: {}, storage-data: {} }
+```
+
+`docker/postgres/init/00_bootstrap.sql` creates the login roles (`publishit_admin`, `authenticator`) with passwords
+from env. Everything else is done by the migration runner.
+
+A `.env.example` plus a `scripts/generate-keys` command (generates the JWT secret, anon key and service key) ship with the repo.
+
+## Production notes
+
+- Put a TLS-terminating reverse proxy in front (Caddy, nginx, Traefik). WebSockets must be allowed on `/realtime/v1`.
+- Back up Postgres (pg_dump / WAL archiving) **and** the storage volume or S3 bucket. They must be restored together.
+- Disable Studio, or protect it by IP/VPN.
+- Monitor: replication slot lag, DB connections, 5xx rate, realtime connection count.
+- Image: multi-stage Dockerfile (Node builds Studio → .NET SDK builds API → `aspnet` runtime image, non-root user).
+
+## Local development
+
+```
+docker compose up db mailpit       # infra
+dotnet run --project src/PublishIt.Host
+cd studio && npm run dev           # Vite dev server proxies /meta, /rest, ... to the Host
+```
