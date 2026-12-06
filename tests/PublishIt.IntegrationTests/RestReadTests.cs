@@ -150,7 +150,7 @@ public class RestReadTests(PublishItAppFixture app) : IAsyncLifetime
     [Fact]
     public async Task Range_header_works_like_limit_offset()
     {
-        var res = await Get($"{Todos}?select=id&order=id", AsService, r => r.Headers.Add("Range", "0-1"));
+        var res = await Get($"{Todos}?select=id&order=id", AsService, r => r.Headers.TryAddWithoutValidation("Range", "0-1")); // HttpClient insists on a unit otherwise
         var rows = await Json(res);
 
         Assert.Equal([1, 2], rows.EnumerateArray().Select(r => r.GetProperty("id").GetInt32()));
