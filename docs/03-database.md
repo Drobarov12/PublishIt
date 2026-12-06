@@ -27,7 +27,7 @@ This is the same model Supabase and PostgREST use.
 
 | Role | Login? | Purpose |
 |---|---|---|
-| `publishit_admin` | ✅ | Owner of internal schemas. Used **only** by the migration runner and Meta (DDL) |
+| admin (`PUBLISHIT_DB_ADMIN_USER`, default `postgres`) | ✅ | **Superuser** (D-013). Owner of internal schemas. Used by the migration runner, internal tables and Meta (DDL)
 | `authenticator` | ✅ | The role the API connects as. `NOINHERIT`, so it can do nothing by itself. It only switches to the roles below |
 | `anon` | ❌ | Requests without a user (anon key only) |
 | `authenticated` | ❌ | Requests with a valid user JWT |
@@ -37,7 +37,7 @@ This is the same model Supabase and PostgREST use.
 CREATE ROLE anon NOLOGIN NOINHERIT;
 CREATE ROLE authenticated NOLOGIN NOINHERIT;
 CREATE ROLE service_role NOLOGIN NOINHERIT BYPASSRLS;
-CREATE ROLE authenticator LOGIN NOINHERIT PASSWORD '...';
+CREATE ROLE authenticator LOGIN NOINHERIT;   -- password set at every startup from PUBLISHIT_DB_AUTHENTICATOR_PASSWORD
 GRANT anon, authenticated, service_role TO authenticator;
 
 GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
@@ -59,8 +59,8 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public
 | Pool | Login role | Used by |
 |---|---|---|
 | `api` | `authenticator` | Rest, Storage metadata, Realtime RLS checks |
-| `admin` | `publishit_admin` | Auth internals, migrations, Meta DDL, schema cache introspection |
-| replication | `publishit_admin` (with `REPLICATION`) | Realtime WAL stream (one dedicated connection) |
+| `admin` | admin superuser | Auth internals, migrations, Meta DDL, schema cache introspection |
+| replication | admin superuser | Realtime WAL stream (one dedicated connection) |
 
 Use `NpgsqlDataSource` per pool. Max pool sizes are configurable.
 

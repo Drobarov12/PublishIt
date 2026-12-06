@@ -1,0 +1,64 @@
+# Local / single-VM setup. Usage (from the repo root):
+#   cp docker/.env.example docker/.env      # then edit the secrets
+#   docker compose -f docker/docker-compose.yml up -d
+#
+# Infra only (when running the API with `dotnet run`):
+#   docker compose -f docker/docker-compose.yml up -d db mailpit
+name: publishit
+
+services:
+  db:
+    image: postgres:17
+    command:
+      - postgres
+      - -c
+      - wal_level=logical
+      - -c
+      - max_replication_slots=10
+      - -c
+      - max_wal_senders=10
+      - -c
+      - max_slot_wal_keep_size=2GB
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in docker/.env}
+    ports:
+      - "5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  publishit:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: publishit:local
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8080"
+    environment:
+      PUBLISHIT_PUBLIC_URL: ${PUBLISHIT_PUBLIC_URL:-http://localhost:8000}
+      PUBLISHIT_DB_HOST: db
+      PUBLISHIT_DB_PORT: "5432"
+      PUBLISHIT_DB_NAME: postgres
+      PUBLISHIT_DB_ADMIN_USER: postgres
+      PUBLISHIT_DB_ADMIN_PASSWORD: ${POSTGRES_PASSWORD}
+      PUBLISHIT_DB_AUTHENTICATOR_PASSWORD: ${PUBLISHIT_DB_AUTHENTICATOR_PASSWORD:?set it in docker/.env}
+      PUBLISHIT_JWT_SECRET: ${PUBLISHIT_JWT_SECRET:?set it in docker/.env}
+    volumes:
+      - storage-data:/data/storage
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "8025:8025"   # web UI
+      - "1025:1025"   # SMTP
+
+volumes:
+  db-data: {}
+  storage-data: {}

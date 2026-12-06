@@ -1,0 +1,113 @@
+using System.Text.RegularExpressions;
+using Microsoft.Extensions.Configuration;
+
+namespace PublishIt.Core.Configuration;
+
+/// <summary>
+/// All PublishIt settings. Read from flat keys (<c>PUBLISHIT_*</c>), which work the same way
+/// as environment variables and in appsettings.json. See docs/11-deployment.md.
+/// </summary>
+public sealed partial class PublishItOptions
+{
+    /// <summary>Secret used by appsettings.Development.json. Rejected outside Development.</summary>
+    public const string DevJwtSecret = "dev-only-jwt-secret-do-not-use-in-production-0001";
+
+    public string PublicUrl { get; init; } = "http://localhost:8000";
+
+    public string DbHost { get; init; } = "localhost";
+    public int DbPort { get; init; } = 5432;
+    public string DbName { get; init; } = "postgres";
+    public string DbAdminUser { get; init; } = "postgres";
+    public string DbAdminPassword { get; init; } = "";
+    public string DbAuthenticatorPassword { get; init; } = "";
+    public int DbApiMaxPoolSize { get; init; } = 50;
+    public int DbAdminMaxPoolSize { get; init; } = 10;
+    public string DbStatementTimeout { get; init; } = "8s";
+
+    public string JwtSecret { get; init; } = "";
+    public int JwtExpirySeconds { get; init; } = 3600;
+    public string? AnonKey { get; init; }
+    public string? ServiceRoleKey { get; init; }
+
+    public IReadOnlyList<string> RestSchemas { get; init; } = ["public"];
+    public bool AutoEnableRls { get; init; } = true;
+    public bool MigrateOnStart { get; init; } = true;
+    public IReadOnlyList<string> CorsOrigins { get; init; } = ["*"];
+
+    public static PublishItOptions Load(IConfiguration c)
+    {
+        var d = new PublishItOptions();
+        return new PublishItOptions
+        {
+            PublicUrl = Str(c, "PUBLISHIT_PUBLIC_URL", d.PublicUrl),
+            DbHost = Str(c, "PUBLISHIT_DB_HOST", d.DbHost),
+            DbPort = Int(c, "PUBLISHIT_DB_PORT", d.DbPort),
+            DbName = Str(c, "PUBLISHIT_DB_NAME", d.DbName),
+            DbAdminUser = Str(c, "PUBLISHIT_DB_ADMIN_USER", d.DbAdminUser),
+            DbAdminPassword = Str(c, "PUBLISHIT_DB_ADMIN_PASSWORD", d.DbAdminPassword),
+            DbAuthenticatorPassword = Str(c, "PUBLISHIT_DB_AUTHENTICATOR_PASSWORD", d.DbAuthenticatorPassword),
+            DbApiMaxPoolSize = Int(c, "PUBLISHIT_DB_API_MAX_POOL_SIZE", d.DbApiMaxPoolSize),
+            DbAdminMaxPoolSize = Int(c, "PUBLISHIT_DB_ADMIN_MAX_POOL_SIZE", d.DbAdminMaxPoolSize),
+            DbStatementTimeout = Str(c, "PUBLISHIT_DB_STATEMENT_TIMEOUT", d.DbStatementTimeout),
+            JwtSecret = Str(c, "PUBLISHIT_JWT_SECRET", d.JwtSecret),
+            JwtExpirySeconds = Int(c, "PUBLISHIT_JWT_EXPIRY", d.JwtExpirySeconds),
+            AnonKey = NullIfEmpty(c["PUBLISHIT_ANON_KEY"]),
+            ServiceRoleKey = NullIfEmpty(c["PUBLISHIT_SERVICE_ROLE_KEY"]),
+            RestSchemas = List(c, "PUBLISHIT_REST_SCHEMAS", d.RestSchemas),
+            AutoEnableRls = Bool(c, "PUBLISHIT_AUTO_ENABLE_RLS", d.AutoEnableRls),
+            MigrateOnStart = Bool(c, "PUBLISHIT_MIGRATE_ON_START", d.MigrateOnStart),
+            CorsOrigins = List(c, "PUBLISHIT_CORS_ORIGINS", d.CorsOrigins),
+        };
+    }
+
+    /// <summary>Returns a list of configuration problems. Empty = valid.</summary>
+    public IReadOnlyList<string> Validate(bool isDevelopment)
+    {
+        var errors = new List<string>();
+        if (string.IsNullOrEmpty(JwtSecret))
+            errors.Add("PUBLISHIT_JWT_SECRET is required.");
+        else if (JwtSecret.Length < 32)
+            errors.Add("PUBLISHIT_JWT_SECRET must be at least 32 characters.");
+        else if (JwtSecret == DevJwtSecret && !isDevelopment)
+            errors.Add("PUBLISHIT_JWT_SECRET is the development secret. Set a real secret outside Development.");
+
+        if (string.IsNullOrEmpty(DbAdminPassword))
+            errors.Add("PUBLISHIT_DB_ADMIN_PASSWORD is required.");
+        if (string.IsNullOrEmpty(DbAuthenticatorPassword))
+            errors.Add("PUBLISHIT_DB_AUTHENTICATOR_PASSWORD is required.");
+        if (JwtExpirySeconds is < 60 or > 7 * 24 * 3600)
+            errors.Add("PUBLISHIT_JWT_EXPIRY must be between 60 and 604800 seconds.");
+        if (!TimeoutPattern().IsMatch(DbStatementTimeout))
+            errors.Add("PUBLISHIT_DB_STATEMENT_TIMEOUT must look like '8s', '500ms', '2min' or '0'.");
+        if (RestSchemas.Count == 0)
+            errors.Add("PUBLISHIT_REST_SCHEMAS must contain at least one schema.");
+        foreach (var s in RestSchemas)
+            if (!IdentifierPattern().IsMatch(s))
+                errors.Add($"PUBLISHIT_REST_SCHEMAS contains an invalid schema name '{s}'.");
+        return errors;
+    }
+
+    [GeneratedRegex(@"^\d+(ms|s|min)?$")]
+    private static partial Regex TimeoutPattern();
+
+    [GeneratedRegex(@"^[a-z_][a-z0-9_]{0,62}$")]
+    private static partial Regex IdentifierPattern();
+
+    private static string? NullIfEmpty(string? v) => string.IsNullOrWhiteSpace(v) ? null : v.Trim();
+    private static string Str(IConfiguration c, string key, string def) => NullIfEmpty(c[key]) ?? def;
+
+    private static int Int(IConfiguration c, string key, int def) =>
+        NullIfEmpty(c[key]) is { } v
+            ? int.TryParse(v, out var i) ? i : throw new InvalidOperationException($"{key} must be an integer.")
+            : def;
+
+    private static bool Bool(IConfiguration c, string key, bool def) =>
+        NullIfEmpty(c[key]) is { } v
+            ? bool.TryParse(v, out var b) ? b : throw new InvalidOperationException($"{key} must be true or false.")
+            : def;
+
+    private static IReadOnlyList<string> List(IConfiguration c, string key, IReadOnlyList<string> def) =>
+        NullIfEmpty(c[key]) is { } v
+            ? v.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            : def;
+}

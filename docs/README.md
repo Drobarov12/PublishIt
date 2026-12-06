@@ -24,6 +24,8 @@ Each doc is one piece of the system. Docs are living: update them when a decisio
 | 14 | [Client SDK](14-client-sdk.md) | `@publishit/client`: our TypeScript SDK, including realtime |
 | 15 | [Migration from Supabase](15-migration-from-supabase.md) | Moving the existing app: migrate users on login, upload local data |
 | — | [Decision Log](decisions.md) | All open and closed decisions in one place |
+| — | [Open Questions](questions.md) | Questions for Martin that came up during implementation |
+| — | [Milestones](milestones/) | What was built in each milestone and **how to test it** |
 
 ## Conventions
 

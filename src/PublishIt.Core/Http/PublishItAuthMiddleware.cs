@@ -1,0 +1,88 @@
+using Microsoft.AspNetCore.Http;
+using PublishIt.Core.Security;
+
+namespace PublishIt.Core.Http;
+
+/// <summary>
+/// Checks the API key and the JWT for every request under the API prefixes, then stores <see cref="RequestClaims"/>
+/// for the endpoint. See docs/04-request-pipeline.md.
+/// </summary>
+public sealed class PublishItAuthMiddleware(RequestDelegate next, ApiKeys keys, JwtService jwt)
+{
+    public static readonly PathString[] ProtectedPrefixes =
+    [
+        "/rest/v1", "/auth/v1", "/storage/v1", "/realtime/v1", "/system/v1",
+    ];
+
+    public async Task InvokeAsync(HttpContext ctx)
+    {
+        if (HttpMethods.IsOptions(ctx.Request.Method) || !IsProtected(ctx.Request.Path))
+        {
+            await next(ctx);
+            return;
+        }
+
+        // WebSockets cannot send custom headers from browsers, so the query string is also accepted.
+        string? apiKey = ctx.Request.Headers["apikey"].FirstOrDefault();
+        if (string.IsNullOrEmpty(apiKey)) apiKey = ctx.Request.Query["apikey"].FirstOrDefault();
+
+        if (string.IsNullOrEmpty(apiKey))
+        {
+            await ApiErrors.WriteAsync(ctx, 401, "PI-KEY-401", "No API key found in request",
+                hint: "Send the anon or service_role key in the 'apikey' header.");
+            return;
+        }
+
+        if (keys.Match(apiKey) == ApiKeyKind.None)
+        {
+            await ApiErrors.WriteAsync(ctx, 401, "PI-KEY-401", "Invalid API key");
+            return;
+        }
+
+        var token = apiKey;
+        var authorization = ctx.Request.Headers.Authorization.ToString();
+        if (!string.IsNullOrEmpty(authorization))
+        {
+            const string prefix = "Bearer ";
+            if (!authorization.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                await ApiErrors.WriteAsync(ctx, 401, "PI-JWT-401", "Authorization header must use the Bearer scheme");
+                return;
+            }
+            token = authorization[prefix.Length..].Trim();
+        }
+
+        var result = await jwt.ValidateAsync(token);
+        if (!result.IsValid)
+        {
+            ctx.Response.Headers.WWWAuthenticate = "Bearer error=\"invalid_token\"";
+            await ApiErrors.WriteAsync(ctx, 401, "PI-JWT-401", result.Error!);
+            return;
+        }
+
+        if (!DbRoles.IsApiRole(result.Claims!.Role))
+        {
+            await ApiErrors.WriteAsync(ctx, 403, "PI-JWT-403", $"Role '{result.Claims.Role}' is not allowed");
+            return;
+        }
+
+        ctx.Features.Set(result.Claims);
+        await next(ctx);
+    }
+
+    private static bool IsProtected(PathString path)
+    {
+        foreach (var prefix in ProtectedPrefixes)
+            if (path.StartsWithSegments(prefix, StringComparison.OrdinalIgnoreCase))
+                return true;
+        return false;
+    }
+}
+
+public static class RequestClaimsHttpExtensions
+{
+    /// <summary>Claims set by <see cref="PublishItAuthMiddleware"/>. Throws if the route is not protected.</summary>
+    public static RequestClaims GetRequestClaims(this HttpContext ctx) =>
+        ctx.Features.Get<RequestClaims>()
+        ?? throw new InvalidOperationException("No RequestClaims. Is this endpoint under a protected prefix?");
+}

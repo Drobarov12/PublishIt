@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/PublishIt.Core/PublishIt.Core.csproj" />
+    <Project Path="src/PublishIt.Database/PublishIt.Database.csproj" />
+    <Project Path="src/PublishIt.Host/PublishIt.Host.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/PublishIt.IntegrationTests/PublishIt.IntegrationTests.csproj" />
+    <Project Path="tests/PublishIt.UnitTests/PublishIt.UnitTests.csproj" />
+  </Folder>
+</Solution>

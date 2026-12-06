@@ -6,8 +6,8 @@ Build order matters. The **request pipeline + RLS** must be solid before anythin
 
 | # | Milestone | Deliverables | Depends on |
 |---|---|---|---|
-| **M0** | Skeleton | Solution layout, Host, Core config, Docker Compose (db + mailpit), migration runner, roles migration, health endpoints, CI | Decisions D-001, D-003 |
-| **M1** | Pipeline & keys | API key + JWT middleware, `DbSession` role switching, error format, key generation | M0 |
+| **M0** ✅ | Skeleton | Solution layout, Host, Core config, Docker Compose (db + mailpit), migration runner, roles migration, health endpoints, CI | Decisions D-001, D-003 |
+| **M1** ✅ | Pipeline & keys | API key + JWT middleware, `DbSession` role switching, error format, key generation | M0 |
 | **M2** | REST read | Schema cache + reload, parser, SQL builder for SELECT (filters, order, paging, count, single object), OpenAPI | M1 |
 | **M3** | Auth | auth schema, signup/token/refresh/logout/user, email confirm + recovery, admin API, rate limits | M1 |
 | **M4** | REST write + RLS | INSERT/UPDATE/DELETE/upsert, RPC, one-level embeds, `auth.*` helpers, **RLS security test suite** | M2, M3 |

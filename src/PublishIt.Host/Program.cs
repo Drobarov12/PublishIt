@@ -1,0 +1,54 @@
+using Microsoft.AspNetCore.Cors.Infrastructure;
+using Microsoft.AspNetCore.Diagnostics;
+using Npgsql;
+using PublishIt.Core;
+using PublishIt.Core.Configuration;
+using PublishIt.Core.Http;
+using PublishIt.Database;
+using PublishIt.Host;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddPublishItCore();
+builder.Services.AddPublishItDatabase();
+builder.Services.AddHostedService<StartupTasks>();
+
+builder.Services.AddCors();
+builder.Services.AddOptions<CorsOptions>().Configure<PublishItOptions>((cors, o) =>
+    cors.AddDefaultPolicy(p =>
+    {
+        if (o.CorsOrigins.Contains("*")) p.AllowAnyOrigin();
+        else p.WithOrigins([.. o.CorsOrigins]);
+        p.AllowAnyHeader().AllowAnyMethod().WithExposedHeaders("Content-Range", "Content-Location");
+    }));
+
+var app = builder.Build();
+
+// CLI commands: `dotnet run -- keys`, `dotnet run -- migrate`.
+if (args.Length > 0 && Cli.IsCommand(args[0]))
+    return await Cli.RunAsync(app, args[0]);
+
+app.UseExceptionHandler(errorApp => errorApp.Run(async ctx =>
+{
+    var error = ctx.Features.Get<IExceptionHandlerFeature>()?.Error;
+    if (error is PostgresException pg)
+    {
+        var role = ctx.Features.Get<PublishIt.Core.Security.RequestClaims>()?.Role;
+        var (status, apiError) = ApiErrors.FromPostgres(pg, role);
+        await ApiErrors.WriteAsync(ctx, status, apiError);
+        return;
+    }
+    await ApiErrors.WriteAsync(ctx, 500, "PI-500", "Internal server error");
+}));
+
+app.UseCors();
+app.UseMiddleware<PublishItAuthMiddleware>();
+
+app.MapHealthEndpoints();
+app.MapSystemEndpoints();
+
+await app.RunAsync();
+return 0;
+
+/// <summary>Marker for WebApplicationFactory in integration tests.</summary>
+public partial class Program;

@@ -9,7 +9,9 @@ All settings can be given as env vars (`PUBLISHIT_*`) or in `appsettings.json` (
 | `PUBLISHIT_PUBLIC_URL` | `http://localhost:8000` | External base URL (used in emails, `iss`, signed URLs) |
 | `PUBLISHIT_DB_HOST/PORT/NAME` | `db/5432/postgres` | |
 | `PUBLISHIT_DB_AUTHENTICATOR_PASSWORD` | — (required) | Password for the `authenticator` role |
-| `PUBLISHIT_DB_ADMIN_PASSWORD` | — (required) | Password for `publishit_admin` |
+| `PUBLISHIT_DB_ADMIN_USER` | `postgres` | Admin (superuser) login, D-013 |
+| `PUBLISHIT_DB_ADMIN_PASSWORD` | — (required) | Password for the admin user |
+| `PUBLISHIT_DB_STATEMENT_TIMEOUT` | `8s` | Per-request timeout for anon/authenticated (service_role: none) |
 | `PUBLISHIT_JWT_SECRET` | — (required, ≥32 chars) | Signs access tokens, API keys, signed URLs |
 | `PUBLISHIT_JWT_EXPIRY` | `3600` | Access token lifetime (seconds) |
 | `PUBLISHIT_ANON_KEY` / `PUBLISHIT_SERVICE_ROLE_KEY` | generated | If not set, they are generated from the secret at first start and printed once |
@@ -62,8 +64,8 @@ services:
 volumes: { db-data: {}, storage-data: {} }
 ```
 
-`docker/postgres/init/00_bootstrap.sql` creates the login roles (`publishit_admin`, `authenticator`) with passwords
-from env. Everything else is done by the migration runner.
+No init script is needed. PublishIt connects as the `postgres` superuser, migrations create the API roles, and the
+`authenticator` password is set from env at every startup (D-013).
 
 A `.env.example` plus a `scripts/generate-keys` command (generates the JWT secret, anon key and service key) ship with the repo.
 
