@@ -17,9 +17,10 @@ Status: **Decided** Â· **Proposed** (recommendation, waiting for confirmation) Â
 | D-009 | JWT signing | **Decided** 2026-12-06 | HS256 shared secret for MVP. ES256 + JWKS is *Later* | [04](04-request-pipeline.md) |
 | D-010 | Realtime protocol | **Decided** 2026-12-06 | **Our own simple JSON protocol** (not Phoenix). Realtime clients use publishit-js | [09](09-realtime.md) |
 | D-011 | Studio admin accounts | **Decided** 2026-12-06 | Single admin from env, HttpOnly cookie session | [10](10-studio.md) |
+| D-012 | Moving the existing Supabase project | **Decided** 2026-12-06 | The new app version migrates each user **on their next login**: it creates the PublishIt account with the password it has at that moment, then uploads the user's local data. No hash export, no server-side import tool | [15](15-migration-from-supabase.md) |
 | D-013 | DB admin connection | **Decided by Claude** 2026-12-06 (review) | The admin pool logs in as a **superuser** (default `postgres`). Migrations create the API roles and the authenticator password is synced from config at startup. No init script | [03](03-database.md) |
 | D-014 | API key generation | **Decided by Claude** 2026-12-06 (review) | If not configured, anon/service keys are derived **deterministically** from the JWT secret (fixed iat/exp), so nothing needs storing. Print them with `dotnet run -- keys`. Rotating the secret rotates the keys | [04](04-request-pipeline.md) |
-| D-012 | Moving the existing Supabase project | **Decided** 2026-12-06 | The new app version migrates each user **on their next login**: it creates the PublishIt account with the password it has at that moment, then uploads the user's local data. No hash export, no server-side import tool | [15](15-migration-from-supabase.md) |
+
 
 ## Notes on the reasoning
 
