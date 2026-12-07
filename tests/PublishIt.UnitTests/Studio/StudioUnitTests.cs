@@ -47,8 +47,10 @@ public class StudioSessionsTests
         Assert.Null(s.Validate("nodot"));
         Assert.Null(s.Validate(""));
         Assert.Null(s.Validate("!!!.???"));
-        var payload = token[..token.IndexOf('.')];
-        Assert.Null(s.Validate(payload + "." + token[(token.IndexOf('.') + 1)..].Replace('A', 'B')));
+        // Change the signature's first character (it carries 6 full bits, so the bytes always change).
+        var dot = token.IndexOf('.');
+        var forged = token[..(dot + 1)] + (token[dot + 1] == 'A' ? 'B' : 'A') + token[(dot + 2)..];
+        Assert.Null(s.Validate(forged));
 
         // A new password invalidates every existing session.
         Assert.Null(new StudioSessions(Options(password: "another-password-9")).Validate(token));

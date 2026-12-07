@@ -28,8 +28,9 @@ All settings can be given as env vars (`PUBLISHIT_*`) or in `appsettings.json` (
 | *Later:* `PUBLISHIT_STORAGE_BACKEND`, `PUBLISHIT_S3_ENDPOINT/REGION/BUCKET/ACCESS_KEY/SECRET_KEY` | — | S3 backend (D-019) |
 | `PUBLISHIT_REALTIME_ENABLED` | `true` | `false` turns off the replication listener (Postgres Changes). Broadcast keeps working |
 | `PUBLISHIT_REALTIME_MAX_CONNECTIONS` | `1000` | WebSocket connections per server; more → 503 |
-| `PUBLISHIT_STUDIO_ENABLED` | `true` | |
-| `PUBLISHIT_STUDIO_USERNAME/PASSWORD` | — | Required if Studio is enabled |
+| `PUBLISHIT_STUDIO_ENABLED` | `true` | `false` turns Studio off even when credentials are set |
+| `PUBLISHIT_STUDIO_USERNAME/PASSWORD` | — | Studio admin login. Studio is on only when both are set (password ≥ 12 chars, D-025) |
+| `PUBLISHIT_STUDIO_DIST_PATH` | `studio` next to the binaries | Built Studio files. The Docker image has them; set it to `studio/dist` when running from source |
 | `PUBLISHIT_MIGRATE_ON_START` | `true` | |
 | `PUBLISHIT_CORS_ORIGINS` | `*` | |
 

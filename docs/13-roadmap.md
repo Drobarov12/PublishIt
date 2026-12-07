@@ -13,7 +13,7 @@ Build order matters. The **request pipeline + RLS** must be solid before anythin
 | **M4** ✅ | REST write + RLS | INSERT/UPDATE/DELETE/upsert, RPC, OpenAPI (moved here from M2), **RLS security test suite** for writes. (Embeds and `auth.*` helpers were already done in M2/M1) | M2, M3 |
 | **M5** ✅ | Storage | Schemas + policies, disk backend, upload/download/list/move/copy/delete, signed URLs, orphan cleanup. (S3 backend → *Later*, D-019) | M4 |
 | **M6** ✅ | Realtime | WebSocket + own protocol, broadcast (WebSocket + HTTP), logical replication listener (temporary slot, D-023), postgres_changes + RLS checks (D-024) | M4 |
-| **M7** | Studio | Login, Meta API, Table editor, SQL editor, Auth users, Policies, Storage browser, Settings | M5, M6 (partially parallel from M4) |
+| **M7** ✅ | Studio | Login, Meta API, Table editor, SQL editor, Auth users, Policies, Storage browser, Functions, Settings | M5, M6 (partially parallel from M4) |
 | **M7b** | Client SDK | `@publishit/client`: core, auth (auto refresh), rest builder, storage, realtime. Grows with each milestone from M3 onward | M3 → M6 |
 | **M8** | Hardening & release | SDK tests green, docs/quick-start, Docker image, example todo app, load smoke test | all |
 | **M9** | Move the real app | Recreate schema + policies, ship the app version with on-login migration, monitor, then shut down Supabase ([15](15-migration-from-supabase.md)) | M8 |

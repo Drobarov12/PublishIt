@@ -30,6 +30,8 @@ Status: **Decided** Â· **Proposed** (recommendation, waiting for confirmation) Â
 | D-022 | Serving user files | **Decided by Claude** 2026-12-07 (review) | Downloads send `nosniff` and `Content-Security-Policy: sandbox`; non-public downloads are `Cache-Control: private` | [08](08-storage.md) |
 | D-023 | Realtime replication slot | **Decided by Claude** 2026-12-07 (review) | A **temporary** pgoutput slot per server start, not a permanent named slot. Delivery is at-most-once: changes while the server is down are not replayed | [09](09-realtime.md) |
 | D-024 | Realtime change visibility | **Decided by Claude** 2026-12-07 (review) | INSERT/UPDATE: the row is selected by primary key **as the subscriber** at dispatch time (RLS + GRANTs decide). DELETE: sent to every subscriber, but users get **only the primary key** in `old_record` (service_role gets the full row). Tables without a primary key: only service_role gets events | [09](09-realtime.md) |
+| D-025 | Studio login details | **Decided by Claude** 2026-12-07 (review) | Studio is on only when username **and** password (â‰¥ 12 chars) are set. Stateless HMAC cookie, 12 h, HttpOnly + SameSite=Strict, plus a required `X-PublishIt-Studio` header. A session becomes service_role **on the server** (Meta API + proxy to rest/auth/storage); only failed logins are throttled (10/min/IP) | [10](10-studio.md) |
+| D-026 | Studio table data | **Decided by Claude** 2026-12-07 (review) | The table editor reads and writes rows with SQL through `/meta/v1/query` (text literals cast to the column type), not through REST. Works for every schema, view and type; RLS does not apply (Studio is the admin). TanStack Table dropped from D-004: plain Mantine tables are enough | [10](10-studio.md) |
 
 
 ## Notes on the reasoning
@@ -47,6 +49,8 @@ Status: **Decided** Â· **Proposed** (recommendation, waiting for confirmation) Â
 - **D-022:** The API origin also serves the auth endpoints; a user-uploaded `.html` opened directly must not run JavaScript there.
 - **D-023:** A permanent slot only helps if the server replays missed changes, which clients can't use anyway (they reload on reconnect, like with Supabase). Its risk is real: a slot nobody reads keeps WAL forever and fills the disk. A temporary slot disappears with its connection.
 - **D-024:** With `REPLICA IDENTITY FULL` the WAL has the whole deleted row, and RLS can no longer be checked, so sending it would leak rows to users who could never read them. The key alone tells a client which row to remove.
+- **D-025:** No user table or server-side session store for a single admin. Keeping the key on the server means a stolen Studio page or XSS in an app cannot copy it out of the browser's storage. Turning Studio off when it has no password avoids an open admin panel after a careless deploy.
+- **D-026:** REST only sees exposed schemas and converts JSON to Postgres types by itself; text literals with a cast round-trip exactly what Postgres prints (timestamps, numerics, arrays, enums) with one code path.
 - **D-018:** Volatile functions may change data, and GET requests can be repeated by browsers and caches. Picking overloads by name keeps the rule simple; types would need JSON-to-Postgres type guessing.
 
 ## How to record a decision

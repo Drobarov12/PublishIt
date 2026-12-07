@@ -9,3 +9,6 @@ docs/
 tests/
 *.md
 .env
+studio/dist/
+docker/.env
+src/PublishIt.Host/data/
