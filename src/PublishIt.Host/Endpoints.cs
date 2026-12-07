@@ -2,6 +2,7 @@ using Npgsql;
 using PublishIt.Core.Data;
 using PublishIt.Core.Http;
 using PublishIt.Database;
+using PublishIt.Realtime;
 
 namespace PublishIt.Host;
 
@@ -12,8 +13,8 @@ public static class Endpoints
     {
         app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 
-        app.MapGet("/health/ready", async (DbDataSources ds, MigrationRunner migrations, ILoggerFactory lf,
-            CancellationToken ct) =>
+        app.MapGet("/health/ready", async (DbDataSources ds, MigrationRunner migrations, ReplicationListener realtime,
+            ILoggerFactory lf, CancellationToken ct) =>
         {
             try
             {
@@ -21,9 +22,10 @@ public static class Endpoints
                 await using (var cmd = new NpgsqlCommand("SELECT 1", conn))
                     await cmd.ExecuteScalarAsync(ct);
 
+                // Realtime replication is informational: Broadcast works without it, so it never fails readiness.
                 var pending = await migrations.GetPendingAsync(ct);
                 return pending.Count == 0
-                    ? Results.Ok(new { status = "ready" })
+                    ? Results.Ok(new { status = "ready", realtime = realtime.Status })
                     : Results.Json(new { status = "pending_migrations", pending }, statusCode: 503);
             }
             catch (Exception ex) when (ex is NpgsqlException or TimeoutException)

@@ -60,6 +60,11 @@ public sealed partial class PublishItOptions
     /// <summary>Global upload limit in bytes. Buckets can set a lower limit.</summary>
     public long StorageMaxFileSize { get; init; } = 50L * 1024 * 1024;
 
+    // ----- Realtime (docs/09-realtime.md) -----
+    /// <summary>Postgres Changes (logical replication). Broadcast works either way.</summary>
+    public bool RealtimeEnabled { get; init; } = true;
+    public int RealtimeMaxConnections { get; init; } = 1000;
+
     public static PublishItOptions Load(IConfiguration c)
     {
         var d = new PublishItOptions();
@@ -80,6 +85,8 @@ public sealed partial class PublishItOptions
             SmtpFrom = Str(c, "PUBLISHIT_SMTP_FROM", d.SmtpFrom),
             StoragePath = Str(c, "PUBLISHIT_STORAGE_PATH", d.StoragePath),
             StorageMaxFileSize = Size(c, "PUBLISHIT_STORAGE_MAX_FILE_SIZE", d.StorageMaxFileSize),
+            RealtimeEnabled = Bool(c, "PUBLISHIT_REALTIME_ENABLED", d.RealtimeEnabled),
+            RealtimeMaxConnections = Int(c, "PUBLISHIT_REALTIME_MAX_CONNECTIONS", d.RealtimeMaxConnections),
             PublicUrl = Str(c, "PUBLISHIT_PUBLIC_URL", d.PublicUrl),
             DbHost = Str(c, "PUBLISHIT_DB_HOST", d.DbHost),
             DbPort = Int(c, "PUBLISHIT_DB_PORT", d.DbPort),
@@ -138,6 +145,8 @@ public sealed partial class PublishItOptions
         if (!AuthAutoconfirm && SmtpHost is null && !isDevelopment)
             errors.Add("PUBLISHIT_SMTP_HOST is required to send confirmation emails " +
                        "(or set PUBLISHIT_AUTH_AUTOCONFIRM=true).");
+        if (RealtimeMaxConnections < 1)
+            errors.Add("PUBLISHIT_REALTIME_MAX_CONNECTIONS must be at least 1.");
         if (StorageMaxFileSize < 1)
             errors.Add("PUBLISHIT_STORAGE_MAX_FILE_SIZE must be positive.");
         if (!Uri.TryCreate(AuthSiteUrl, UriKind.Absolute, out _))

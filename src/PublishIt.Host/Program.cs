@@ -7,6 +7,7 @@ using PublishIt.Core.Configuration;
 using PublishIt.Core.Http;
 using PublishIt.Database;
 using PublishIt.Host;
+using PublishIt.Realtime;
 using PublishIt.Rest;
 using PublishIt.Storage;
 
@@ -18,6 +19,7 @@ builder.Services.AddHostedService<StartupTasks>();
 builder.Services.AddPublishItRest(); // after StartupTasks: schema cache loads once migrations are applied
 builder.Services.AddPublishItAuth();
 builder.Services.AddPublishItStorage();
+builder.Services.AddPublishItRealtime(); // after StartupTasks: the publication comes from a migration
 
 builder.Services.AddCors();
 builder.Services.AddOptions<CorsOptions>().Configure<PublishItOptions>((cors, o) =>
@@ -48,6 +50,7 @@ app.UseExceptionHandler(errorApp => errorApp.Run(async ctx =>
 }));
 
 app.UseCors();
+app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(30) });
 app.UseMiddleware<PublishItAuthMiddleware>();
 app.UseRateLimiter();
 
@@ -56,6 +59,7 @@ app.MapSystemEndpoints();
 app.MapRestEndpoints();
 app.MapAuthEndpoints();
 app.MapStorageEndpoints();
+app.MapRealtimeEndpoints();
 
 await app.RunAsync();
 return 0;

@@ -49,7 +49,7 @@ Every message is one JSON text frame:
      "broadcast":{"self":false}}}
 ← {"type":"ack","ref":"2","channel":"room:5","payload":{"ok":true,"subscriptions":["s1"]}}
 ← {"type":"change","channel":"room:5","payload":{"subscription":"s1","schema":"public","table":"messages",
-     "event":"INSERT","record":{"id":42,"room_id":5,"body":"hi"},"commit_timestamp":"2026-12-06T18:00:00Z"}}
+     "event":"INSERT","record":{"id":42,"room_id":5,"body":"hi"},"old_record":{},"commit_timestamp":"2026-12-06T18:00:00.000000Z"}}
 ```
 
 - `event` can be `INSERT`, `UPDATE`, `DELETE` or `*`.
@@ -59,63 +59,89 @@ Every message is one JSON text frame:
 ## Postgres Changes — how it works
 
 ```
-Postgres WAL ──(pgoutput, logical replication)──▶ ReplicationListener (1 per server)
-                                                        │ decoded change: {schema, table, type, new, old}
+Postgres WAL ──(pgoutput, logical replication)──▶ ReplicationListener (1 per server, temporary slot)
+                                                        │ decoded change, dispatched on COMMIT
                                                         ▼
-                                              SubscriptionRegistry
-                                    (which sockets subscribe to schema.table + filter?)
-                                                        │ candidate subscribers
+                                                   RealtimeHub
+                              (which connections subscribe to schema.table + event + filter?)
+                                                        │ candidate subscribers, grouped by claims
                                                         ▼
-                                              RLS Authorizer (batched)
+                                                 ChangeAuthorizer
+                                     (SELECT the row by primary key as that user)
                                                         │ allowed subscribers
                                                         ▼
-                                              push `postgres_changes` to sockets
+                                        `change` message into each socket's outbox
 ```
 
-### 1. Replication
-- Publication: `CREATE PUBLICATION publishit_realtime;`. Tables are added through Studio or SQL:
-  `ALTER PUBLICATION publishit_realtime ADD TABLE messages;`
-- One **logical replication slot** (`publishit_realtime_slot`, pgoutput) read with `Npgsql.Replication`.
-- Tables need `REPLICA IDENTITY FULL` to receive `old` values on UPDATE/DELETE (otherwise only the PK). Studio offers a toggle.
-- The LSN is acknowledged after the events are dispatched. On restart we resume from the slot.
-  **Delivery is at-most-once to clients.** Clients that were offline do not get missed events (same as Supabase).
-
-> ⚠️ An abandoned replication slot makes Postgres keep WAL forever and fill the disk. Mitigations: drop the slot
-> on clean shutdown if configured, set `max_slot_wal_keep_size`, and monitor slot lag on `/health/ready`.
+### 1. Replication (D-023)
+- Publication `publishit_realtime` is created by migration `0009`, empty. Add tables with SQL (Studio later):
+  `ALTER PUBLICATION publishit_realtime ADD TABLE public.messages;`
+  Subscribing to a table that is not in the publication fails with `PI-RT-400` and this command as the hint.
+- On start, the server creates a **temporary** logical replication slot (`publishit_rt_<random>`, pgoutput) and
+  reads it with `Npgsql.Replication`. Postgres drops a temporary slot by itself when the connection ends, so a
+  crashed or removed server can never leave a slot behind that keeps WAL forever.
+- If the replication connection drops, it reconnects after 5 s with a new slot.
+- **Delivery is at-most-once.** Changes made while the server is down or reconnecting are not sent. Clients that
+  need every change reload their data after (re)connecting. Supabase behaves the same for clients.
+- Postgres needs `wal_level=logical` (the Docker Compose file sets it). Without it, Postgres Changes are off with a
+  warning in the log, and Broadcast still works. `GET /health/ready` shows `"realtime": "running"` (or the reason it
+  is not), without failing readiness.
+- Changes are collected per transaction and sent on `COMMIT`, so a rolled-back transaction sends nothing.
+- `old_record` on UPDATE: empty unless the table has `REPLICA IDENTITY FULL` (`ALTER TABLE t REPLICA IDENTITY FULL;`).
+  Large unchanged TOASTed values (big text/jsonb) are left out of `record` on UPDATE.
+- Column values: numbers, booleans and json/jsonb become JSON values, one-dimensional arrays become JSON arrays,
+  timestamps use ISO 8601, and everything else (uuid, text, date, numeric NaN, multi-dimensional arrays) is a string.
 
 ### 2. Filters
-MVP filter operators on a single column: `eq, neq, lt, lte, gt, gte, in`. They are evaluated in memory on the decoded row.
+One filter per subscription, on one column: `eq, neq, lt, lte, gt, gte, in`, for example `room_id=eq.5` or
+`status=in.(open,closed)`. They are evaluated in memory on the decoded row: numbers compare as numbers, everything
+else as text. A NULL or missing column never matches, except on DELETE (the old row usually has only the key, so
+a DELETE is not hidden by a filter on another column).
 
-### 3. RLS check
-For each change and each candidate subscriber group (same role + same claims hash):
-
-```sql
-BEGIN;
-SELECT set_config('role', 'authenticated', true), set_config('request.jwt.claims', $claims, true);
-SELECT 1 FROM "public"."messages" WHERE "id" = $pk;   -- visible to this user?
-ROLLBACK;
-```
-
-- Group subscribers by identical claims so that N tabs of the same user = 1 check.
-- DELETE events: the row is gone, so we can't check RLS. Like Supabase, we send DELETE events with **only the primary key**, and only to subscribers allowed by the table's GRANTs.
-- This is the most expensive part. The cost is O(changes × distinct users). Document the limit and recommend
-  Broadcast for high-volume cases (Supabase gives the same advice).
-- `service_role` subscribers skip the check.
+### 3. Who gets what (D-024)
+- **At subscribe time:** the table must exist (`PI-RT-404`), the role must have `SELECT` on it (`PI-RT-403`), and it
+  must be published (`PI-RT-400`).
+- **INSERT and UPDATE:** for each change, subscribers are grouped by identical role + claims (N tabs of one user =
+  1 check), and the row is selected as that user:
+  ```sql
+  BEGIN; SET LOCAL role ...; set_config('request.jwt.claims', ...);
+  SELECT 1 FROM "public"."messages" WHERE "id" = $1;   -- visible to this user?
+  ROLLBACK;
+  ```
+  The check sees the row as it is **at dispatch time**, which is usually milliseconds after the commit. If the row
+  was changed or deleted again in between, the newer state decides.
+- **DELETE:** the row is gone, so RLS cannot be checked. Every subscriber of the table gets the event, but users
+  only get the **primary key** in `old_record`, even when the table has `REPLICA IDENTITY FULL`. Only
+  `service_role` gets the full old row.
+- **Tables without a primary key:** only `service_role` gets INSERT/UPDATE events (the row cannot be looked up).
+- `service_role` skips the RLS check.
+- Expired tokens: the client gets `token_expired` once, and changes stop until it sends `auth` with a new token.
+- Cost: one query per change and per distinct user. For high volumes (cursor positions, typing indicators) use
+  Broadcast instead (Supabase gives the same advice).
 
 ## Broadcast
-- Pure in-memory fan-out: a client sends `broadcast {event, payload}`, and every other client on the same topic receives it (`self: true` includes the sender).
-- Also sendable over HTTP: `POST /realtime/v1/api/broadcast` (service_role) for server-side pushes.
-- MVP has no authorization on broadcast topics (anyone with the anon key can join). Private channels with RLS on `realtime.messages` are *Later*.
+- Pure in-memory fan-out: a client sends `broadcast {event, data}` on a channel it joined, and every other client
+  on the same channel receives it. A client that joined with `"broadcast": {"self": true}` also receives its own.
+- Server-side: `POST /realtime/v1/api/broadcast` with the service_role key,
+  body `{"messages": [{"channel": "room:1", "event": "x", "data": {...}}]}` (1–100 messages)
+  → `202 {"delivered": <number of sockets>}`.
+- There is no authorization on broadcast channels: anyone with the anon key can join any channel name. Do not
+  broadcast secrets; use a hard-to-guess channel name or Postgres Changes for private data. Private channels are *Later*.
 
 ## Server internals (.NET)
 
 | Piece | Notes |
 |---|---|
-| WebSocket endpoint | ASP.NET Core `app.UseWebSockets()`. One `ClientConnection` per socket with a bounded outgoing `Channel<T>` |
-| Backpressure | If a client's outgoing queue is full → drop and send `system` error, or disconnect slow clients |
-| Heartbeat | Close sockets with no heartbeat for 60 s |
-| Token expiry | When the JWT `exp` passes, stop postgres_changes for that socket until a new `access_token` is sent |
-| Limits | Max connections, max channels per connection, max events/sec per connection (configurable) |
+| Endpoint | `app.UseWebSockets()` (server pings every 30 s), `/realtime/v1`. A plain HTTP request gets 400 |
+| Connection | `RealtimeConnection`: a receive loop handles requests, a send loop drains a bounded outbox |
+| Backpressure | Outbox of 1000 messages. A client that cannot keep up is disconnected, never slowing others |
+| Heartbeat | A socket with no message for 60 s is closed. The SDK sends `ping` every ~25 s |
+| Limits | 64 KB per message, 100 channels per connection, 100 messages/s per connection (`PI-RT-429`), `PUBLISHIT_REALTIME_MAX_CONNECTIONS` per server (503 when full) |
+
+### Error codes
+`PI-RT-400` bad request (invalid JSON, unknown type, bad filter, table not published, broadcast before joining),
+`PI-RT-403` no SELECT on the table, `PI-RT-404` table not found, `PI-RT-429` rate or channel limit,
+`PI-RT-503` too many connections, `PI-JWT-401`/`PI-JWT-403` bad token in `auth`.
 
 ## Scaling note
 MVP is a **single node**: the subscription registry and broadcast are in-memory. For more than one node we would

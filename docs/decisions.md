@@ -28,6 +28,8 @@ Status: **Decided** Â· **Proposed** (recommendation, waiting for confirmation) Â
 | D-020 | Storage backend keys | **Decided by Claude** 2026-12-07 (review) | Keys are `{bucket}/{xx}/{random guid}` per upload, never derived from the object name. Move = metadata update; replaced bytes are deleted after commit; an hourly job removes orphans | [08](08-storage.md) |
 | D-021 | Storage JSON style | **Decided by Claude** 2026-12-07 (review) | snake_case (`expires_in`, `signed_url`, `bucket_id`, `sort_by`), like REST and Auth. Delete-many takes `names` | [08](08-storage.md) |
 | D-022 | Serving user files | **Decided by Claude** 2026-12-07 (review) | Downloads send `nosniff` and `Content-Security-Policy: sandbox`; non-public downloads are `Cache-Control: private` | [08](08-storage.md) |
+| D-023 | Realtime replication slot | **Decided by Claude** 2026-12-07 (review) | A **temporary** pgoutput slot per server start, not a permanent named slot. Delivery is at-most-once: changes while the server is down are not replayed | [09](09-realtime.md) |
+| D-024 | Realtime change visibility | **Decided by Claude** 2026-12-07 (review) | INSERT/UPDATE: the row is selected by primary key **as the subscriber** at dispatch time (RLS + GRANTs decide). DELETE: sent to every subscriber, but users get **only the primary key** in `old_record` (service_role gets the full row). Tables without a primary key: only service_role gets events | [09](09-realtime.md) |
 
 
 ## Notes on the reasoning
@@ -43,6 +45,8 @@ Status: **Decided** Â· **Proposed** (recommendation, waiting for confirmation) Â
 - **D-019:** One self-hosted project with one small app: a Docker volume is enough, and it is backed up with the VM. S3 adds an SDK, credentials and a MinIO test setup for no current need.
 - **D-020:** File paths from user input are the classic storage vulnerability (`../`), and file systems differ on case and reserved names. Random keys avoid all of it and make replace-while-downloading safe.
 - **D-022:** The API origin also serves the auth endpoints; a user-uploaded `.html` opened directly must not run JavaScript there.
+- **D-023:** A permanent slot only helps if the server replays missed changes, which clients can't use anyway (they reload on reconnect, like with Supabase). Its risk is real: a slot nobody reads keeps WAL forever and fills the disk. A temporary slot disappears with its connection.
+- **D-024:** With `REPLICA IDENTITY FULL` the WAL has the whole deleted row, and RLS can no longer be checked, so sending it would leak rows to users who could never read them. The key alone tells a client which row to remove.
 - **D-018:** Volatile functions may change data, and GET requests can be repeated by browsers and caches. Picking overloads by name keeps the rule simple; types would need JSON-to-Postgres type guessing.
 
 ## How to record a decision

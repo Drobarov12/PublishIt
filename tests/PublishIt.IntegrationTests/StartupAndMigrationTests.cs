@@ -24,6 +24,7 @@ public class StartupAndMigrationTests(PublishItAppFixture app)
 
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);
         Assert.Equal("ready", body!["status"].ToString());
+        Assert.True(body.ContainsKey("realtime"));
     }
 
     [Fact]

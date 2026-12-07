@@ -26,8 +26,8 @@ All settings can be given as env vars (`PUBLISHIT_*`) or in `appsettings.json` (
 | `PUBLISHIT_STORAGE_PATH` | `/data/storage` | Disk backend directory (the only backend for now, D-019). Back it up together with the database |
 | `PUBLISHIT_STORAGE_MAX_FILE_SIZE` | `52428800` | Bytes, or with a suffix: `50MB`, `1GB`. Buckets can set a lower limit |
 | *Later:* `PUBLISHIT_STORAGE_BACKEND`, `PUBLISHIT_S3_ENDPOINT/REGION/BUCKET/ACCESS_KEY/SECRET_KEY` | — | S3 backend (D-019) |
-| `PUBLISHIT_REALTIME_ENABLED` | `true` | |
-| `PUBLISHIT_REALTIME_MAX_CONNECTIONS` | `10000` | |
+| `PUBLISHIT_REALTIME_ENABLED` | `true` | `false` turns off the replication listener (Postgres Changes). Broadcast keeps working |
+| `PUBLISHIT_REALTIME_MAX_CONNECTIONS` | `1000` | WebSocket connections per server; more → 503 |
 | `PUBLISHIT_STUDIO_ENABLED` | `true` | |
 | `PUBLISHIT_STUDIO_USERNAME/PASSWORD` | — | Required if Studio is enabled |
 | `PUBLISHIT_MIGRATE_ON_START` | `true` | |

@@ -17,10 +17,22 @@ public sealed class DbDataSources : IAsyncDisposable
     public NpgsqlDataSource Api { get; }
     public NpgsqlDataSource Admin { get; }
 
+    /// <summary>Admin credentials for the logical replication connection (Realtime), which cannot use a pool.</summary>
+    public string ReplicationConnectionString { get; }
+
     public DbDataSources(PublishItOptions o)
     {
         Api = Build(o, AuthenticatorRole, o.DbAuthenticatorPassword, o.DbApiMaxPoolSize, "publishit-api");
         Admin = Build(o, o.DbAdminUser, o.DbAdminPassword, o.DbAdminMaxPoolSize, "publishit-admin");
+        ReplicationConnectionString = new NpgsqlConnectionStringBuilder
+        {
+            Host = o.DbHost,
+            Port = o.DbPort,
+            Database = o.DbName,
+            Username = o.DbAdminUser,
+            Password = o.DbAdminPassword,
+            ApplicationName = "publishit-realtime",
+        }.ConnectionString;
     }
 
     private static NpgsqlDataSource Build(PublishItOptions o, string user, string password, int maxPool, string appName)
