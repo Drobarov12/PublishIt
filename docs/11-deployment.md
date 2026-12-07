@@ -23,10 +23,9 @@ All settings can be given as env vars (`PUBLISHIT_*`) or in `appsettings.json` (
 | `PUBLISHIT_AUTH_SITE_URL` | public url | Default redirect after verify |
 | `PUBLISHIT_AUTH_REDIRECT_ALLOWLIST` | — | Comma-separated allowed `redirect_to` URLs/globs |
 | `PUBLISHIT_SMTP_HOST/PORT/USER/PASS/FROM` | — | Email |
-| `PUBLISHIT_STORAGE_BACKEND` | `disk` | `disk` or `s3` |
-| `PUBLISHIT_STORAGE_PATH` | `/data/storage` | For disk |
-| `PUBLISHIT_S3_ENDPOINT/REGION/BUCKET/ACCESS_KEY/SECRET_KEY` | — | For s3 |
-| `PUBLISHIT_STORAGE_MAX_FILE_SIZE` | `52428800` | 50 MB |
+| `PUBLISHIT_STORAGE_PATH` | `/data/storage` | Disk backend directory (the only backend for now, D-019). Back it up together with the database |
+| `PUBLISHIT_STORAGE_MAX_FILE_SIZE` | `52428800` | Bytes, or with a suffix: `50MB`, `1GB`. Buckets can set a lower limit |
+| *Later:* `PUBLISHIT_STORAGE_BACKEND`, `PUBLISHIT_S3_ENDPOINT/REGION/BUCKET/ACCESS_KEY/SECRET_KEY` | — | S3 backend (D-019) |
 | `PUBLISHIT_REALTIME_ENABLED` | `true` | |
 | `PUBLISHIT_REALTIME_MAX_CONNECTIONS` | `10000` | |
 | `PUBLISHIT_STUDIO_ENABLED` | `true` | |

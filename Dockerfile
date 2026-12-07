@@ -8,6 +8,7 @@ COPY src/PublishIt.Core/PublishIt.Core.csproj src/PublishIt.Core/
 COPY src/PublishIt.Database/PublishIt.Database.csproj src/PublishIt.Database/
 COPY src/PublishIt.Rest/PublishIt.Rest.csproj src/PublishIt.Rest/
 COPY src/PublishIt.Auth/PublishIt.Auth.csproj src/PublishIt.Auth/
+COPY src/PublishIt.Storage/PublishIt.Storage.csproj src/PublishIt.Storage/
 COPY src/PublishIt.Host/PublishIt.Host.csproj src/PublishIt.Host/
 # ^ When adding a new src/ project, add its .csproj above (restore runs before the full source copy, for layer caching).
 RUN dotnet restore src/PublishIt.Host/PublishIt.Host.csproj
@@ -20,5 +21,7 @@ COPY --from=build /app .
 ENV ASPNETCORE_URLS=http://+:8080 \
     ASPNETCORE_ENVIRONMENT=Production
 EXPOSE 8080
+# Storage volume mount point, owned by the non-root app user (a new named volume copies this ownership).
+RUN mkdir -p /data/storage && chown $APP_UID /data/storage
 USER $APP_UID
 ENTRYPOINT ["dotnet", "PublishIt.Host.dll"]

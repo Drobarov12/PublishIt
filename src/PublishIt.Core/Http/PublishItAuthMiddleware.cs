@@ -20,6 +20,12 @@ public sealed class PublishItAuthMiddleware(RequestDelegate next, ApiKeys keys, 
     /// </summary>
     public static readonly PathString[] OpenGetPaths = ["/auth/v1/verify"];
 
+    /// <summary>
+    /// GET/HEAD prefixes that work without an API key: public-bucket downloads and signed URLs are used in
+    /// <c>&lt;img src&gt;</c> and plain links. Their endpoints do their own checks (bucket is public / token is valid).
+    /// </summary>
+    public static readonly PathString[] OpenGetPrefixes = ["/storage/v1/object/public", "/storage/v1/object/sign"];
+
     public async Task InvokeAsync(HttpContext ctx)
     {
         if (HttpMethods.IsOptions(ctx.Request.Method) || !IsProtected(ctx.Request.Path) || IsOpenGet(ctx.Request))
@@ -77,8 +83,10 @@ public sealed class PublishItAuthMiddleware(RequestDelegate next, ApiKeys keys, 
     }
 
     private static bool IsOpenGet(HttpRequest request) =>
-        HttpMethods.IsGet(request.Method) &&
-        OpenGetPaths.Any(p => request.Path.Equals(p, StringComparison.OrdinalIgnoreCase));
+        (HttpMethods.IsGet(request.Method) &&
+         OpenGetPaths.Any(p => request.Path.Equals(p, StringComparison.OrdinalIgnoreCase))) ||
+        ((HttpMethods.IsGet(request.Method) || HttpMethods.IsHead(request.Method)) &&
+         OpenGetPrefixes.Any(p => request.Path.StartsWithSegments(p, StringComparison.OrdinalIgnoreCase)));
 
     private static bool IsProtected(PathString path)
     {

@@ -24,6 +24,7 @@
     <ProjectReference Include="..\..\src\PublishIt.Database\PublishIt.Database.csproj" />
     <ProjectReference Include="..\..\src\PublishIt.Rest\PublishIt.Rest.csproj" />
     <ProjectReference Include="..\..\src\PublishIt.Auth\PublishIt.Auth.csproj" />
+    <ProjectReference Include="..\..\src\PublishIt.Storage\PublishIt.Storage.csproj" />
   </ItemGroup>
 
 </Project>

@@ -11,7 +11,7 @@ Build order matters. The **request pipeline + RLS** must be solid before anythin
 | **M2** ✅ | REST read | Schema cache + reload, parser, SQL builder for SELECT (filters, order, paging, count, single object), OpenAPI | M1 |
 | **M3** ✅ | Auth | auth schema, signup/token/refresh/logout/user, email confirm + recovery, admin API, rate limits | M1 |
 | **M4** ✅ | REST write + RLS | INSERT/UPDATE/DELETE/upsert, RPC, OpenAPI (moved here from M2), **RLS security test suite** for writes. (Embeds and `auth.*` helpers were already done in M2/M1) | M2, M3 |
-| **M5** | Storage | Schemas + policies, disk backend, upload/download/list/move/delete, signed URLs, S3 backend | M4 |
+| **M5** ✅ | Storage | Schemas + policies, disk backend, upload/download/list/move/copy/delete, signed URLs, orphan cleanup. (S3 backend → *Later*, D-019) | M4 |
 | **M6** | Realtime | WebSocket + own protocol, broadcast, logical replication listener, postgres_changes + RLS checks | M4 |
 | **M7** | Studio | Login, Meta API, Table editor, SQL editor, Auth users, Policies, Storage browser, Settings | M5, M6 (partially parallel from M4) |
 | **M7b** | Client SDK | `@publishit/client`: core, auth (auto refresh), rest builder, storage, realtime. Grows with each milestone from M3 onward | M3 → M6 |
@@ -30,8 +30,8 @@ M2 and M3 can be developed in parallel, and so can M5, M6 and M7.
 ## Later (post-MVP backlog)
 
 **Auth:** OAuth providers, magic link/OTP, MFA, anonymous users, custom access token hook, SSO
-**REST:** nested embeds, JSON filters, full-text search, aggregates, CSV
-**Storage:** TUS resumable uploads, image transformations, S3 protocol endpoint
+**REST:** nested embeds, JSON filters, full-text search, aggregates, CSV, `Prefer: missing=null`, PUT, variadic RPC args
+**Storage:** S3 backend (D-019), TUS resumable uploads, image transformations, S3 protocol endpoint, batch signing
 **Realtime:** Presence, private channels with RLS, multi-node backplane
 **Platform:** CLI (`publishit init/migrate/gen types`), TypeScript type generation from schema, Edge/serverless functions (maybe .NET or JS via a runtime), Cron jobs (pg_cron), Queues, Vector (pgvector) helpers
 **Ops:** Multi-project control plane, backups UI, logs explorer, metrics dashboard, asymmetric JWT keys / key rotation

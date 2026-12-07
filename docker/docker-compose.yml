@@ -59,6 +59,7 @@ services:
       PUBLISHIT_SMTP_USER: ${PUBLISHIT_SMTP_USER:-}
       PUBLISHIT_SMTP_PASS: ${PUBLISHIT_SMTP_PASS:-}
       PUBLISHIT_SMTP_FROM: ${PUBLISHIT_SMTP_FROM:-PublishIt <noreply@localhost>}
+      PUBLISHIT_STORAGE_MAX_FILE_SIZE: ${PUBLISHIT_STORAGE_MAX_FILE_SIZE:-50MB}
     volumes:
       - storage-data:/data/storage
 

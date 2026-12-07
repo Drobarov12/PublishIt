@@ -54,6 +54,12 @@ public sealed partial class PublishItOptions
     public string? SmtpPass { get; init; }
     public string SmtpFrom { get; init; } = "PublishIt <noreply@localhost>";
 
+    // ----- Storage (docs/08-storage.md) -----
+    /// <summary>Directory of the disk backend. Relative paths are resolved against the working directory.</summary>
+    public string StoragePath { get; init; } = "/data/storage";
+    /// <summary>Global upload limit in bytes. Buckets can set a lower limit.</summary>
+    public long StorageMaxFileSize { get; init; } = 50L * 1024 * 1024;
+
     public static PublishItOptions Load(IConfiguration c)
     {
         var d = new PublishItOptions();
@@ -72,6 +78,8 @@ public sealed partial class PublishItOptions
             SmtpUser = NullIfEmpty(c["PUBLISHIT_SMTP_USER"]),
             SmtpPass = NullIfEmpty(c["PUBLISHIT_SMTP_PASS"]),
             SmtpFrom = Str(c, "PUBLISHIT_SMTP_FROM", d.SmtpFrom),
+            StoragePath = Str(c, "PUBLISHIT_STORAGE_PATH", d.StoragePath),
+            StorageMaxFileSize = Size(c, "PUBLISHIT_STORAGE_MAX_FILE_SIZE", d.StorageMaxFileSize),
             PublicUrl = Str(c, "PUBLISHIT_PUBLIC_URL", d.PublicUrl),
             DbHost = Str(c, "PUBLISHIT_DB_HOST", d.DbHost),
             DbPort = Int(c, "PUBLISHIT_DB_PORT", d.DbPort),
@@ -130,6 +138,8 @@ public sealed partial class PublishItOptions
         if (!AuthAutoconfirm && SmtpHost is null && !isDevelopment)
             errors.Add("PUBLISHIT_SMTP_HOST is required to send confirmation emails " +
                        "(or set PUBLISHIT_AUTH_AUTOCONFIRM=true).");
+        if (StorageMaxFileSize < 1)
+            errors.Add("PUBLISHIT_STORAGE_MAX_FILE_SIZE must be positive.");
         if (!Uri.TryCreate(AuthSiteUrl, UriKind.Absolute, out _))
             errors.Add("PUBLISHIT_AUTH_SITE_URL (or PUBLISHIT_PUBLIC_URL) must be an absolute URL.");
         return errors;
@@ -148,6 +158,28 @@ public sealed partial class PublishItOptions
         NullIfEmpty(c[key]) is { } v
             ? int.TryParse(v, out var i) ? i : throw new InvalidOperationException($"{key} must be an integer.")
             : def;
+
+    /// <summary>Bytes, with an optional KB/MB/GB suffix (powers of 1024): <c>52428800</c>, <c>50MB</c>.</summary>
+    public static long ParseSize(string key, string value)
+    {
+        var v = value.Trim().ToUpperInvariant();
+        long factor = 1;
+        foreach (var (suffix, f) in new[] { ("GB", 1L << 30), ("MB", 1L << 20), ("KB", 1L << 10), ("B", 1L) })
+        {
+            if (v.EndsWith(suffix, StringComparison.Ordinal))
+            {
+                factor = f;
+                v = v[..^suffix.Length].Trim();
+                break;
+            }
+        }
+        return long.TryParse(v, out var n) && n >= 0
+            ? checked(n * factor)
+            : throw new InvalidOperationException($"{key} must be a size like 52428800 or 50MB.");
+    }
+
+    private static long Size(IConfiguration c, string key, long def) =>
+        NullIfEmpty(c[key]) is { } v ? ParseSize(key, v) : def;
 
     private static bool Bool(IConfiguration c, string key, bool def) =>
         NullIfEmpty(c[key]) is { } v

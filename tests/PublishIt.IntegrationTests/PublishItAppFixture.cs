@@ -27,6 +27,9 @@ public sealed class PublishItAppFixture : IAsyncLifetime
     /// <summary>Every email the app "sends". Tests read confirmation links from here.</summary>
     public CapturingEmailSender Emails { get; } = new();
 
+    /// <summary>Disk backend directory of this test run.</summary>
+    public string StoragePath { get; } = Path.Combine(Path.GetTempPath(), "publishit-it-" + Guid.NewGuid().ToString("N")[..12]);
+
     private PostgreSqlContainer? _container;
     private string? _createdDatabase;
     private string _serverConnectionString = "";
@@ -85,6 +88,7 @@ public sealed class PublishItAppFixture : IAsyncLifetime
             b.UseSetting("PUBLISHIT_SMTP_HOST", "smtp.invalid"); // never used: the sender is replaced below
             b.UseSetting("PUBLISHIT_AUTH_RATE_LIMIT_PER_MINUTE", "100000");
             b.UseSetting("PUBLISHIT_AUTH_REFRESH_REUSE_GRACE_SECONDS", "0");
+            b.UseSetting("PUBLISHIT_STORAGE_PATH", StoragePath);
             b.ConfigureTestServices(services => services.AddSingleton<IEmailSender>(Emails));
         });
 
@@ -102,6 +106,8 @@ public sealed class PublishItAppFixture : IAsyncLifetime
             await ExecOnServerAsync($"DROP DATABASE IF EXISTS \"{_createdDatabase}\" WITH (FORCE)");
         if (_container is not null)
             await _container.DisposeAsync();
+        if (Directory.Exists(StoragePath))
+            Directory.Delete(StoragePath, recursive: true);
     }
 
     /// <summary>Runs SQL as the admin (superuser) on the test database.</summary>

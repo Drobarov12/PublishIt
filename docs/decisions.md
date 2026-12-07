@@ -24,6 +24,10 @@ Status: **Decided** Â· **Proposed** (recommendation, waiting for confirmation) Â
 | D-016 | Bulk insert with different keys per row | **Decided by Claude** 2026-12-07 (review) | Columns = union of all keys. A row that leaves a key out gets the **column default** (identity â†’ next sequence value), not NULL | [05](05-rest-api.md) |
 | D-017 | OpenAPI document | **Decided by Claude** 2026-12-07 (review) | `GET /rest/v1/` needs the **service_role** key (403 otherwise). It lists every table and function, so it is not public | [05](05-rest-api.md) |
 | D-018 | RPC rules | **Decided by Claude** 2026-12-07 (review) | Arguments by name; overload chosen by argument names. `GET` only for STABLE/IMMUTABLE functions (405 otherwise). A function with one **unnamed** json/jsonb argument receives the whole body. Functions run as the caller (RLS applies) unless declared SECURITY DEFINER | [05](05-rest-api.md) |
+| D-019 | Storage backends in the MVP | **Decided by Claude** 2026-12-07 (review) | **Disk only.** The S3 backend moves to *Later*; the `IStorageBackend` interface is ready for it | [08](08-storage.md) |
+| D-020 | Storage backend keys | **Decided by Claude** 2026-12-07 (review) | Keys are `{bucket}/{xx}/{random guid}` per upload, never derived from the object name. Move = metadata update; replaced bytes are deleted after commit; an hourly job removes orphans | [08](08-storage.md) |
+| D-021 | Storage JSON style | **Decided by Claude** 2026-12-07 (review) | snake_case (`expires_in`, `signed_url`, `bucket_id`, `sort_by`), like REST and Auth. Delete-many takes `names` | [08](08-storage.md) |
+| D-022 | Serving user files | **Decided by Claude** 2026-12-07 (review) | Downloads send `nosniff` and `Content-Security-Policy: sandbox`; non-public downloads are `Cache-Control: private` | [08](08-storage.md) |
 
 
 ## Notes on the reasoning
@@ -36,6 +40,9 @@ Status: **Decided** Â· **Proposed** (recommendation, waiting for confirmation) Â
 - **D-014:** Generating random keys would need storage (a file or table) and a way to show them later. Deterministic keys avoid both.
 - **D-015:** `return=minimal` avoids `RETURNING`, which needs a SELECT policy too, so insert-only tables (for example a feedback form) work. Rolling back on 406 means a client asking for "exactly one row" never changes more than it expected.
 - **D-016:** PostgREST's default turns a missing key into NULL, which breaks NOT NULL columns with defaults and surprises users. The defaults come from `pg_catalog`, so no user text reaches the SQL. Cost: rows with different keys use a slightly slower `jsonb` path. In a bulk **upsert**, a left-out key also updates an existing row to the default, so send the same keys in every row.
+- **D-019:** One self-hosted project with one small app: a Docker volume is enough, and it is backed up with the VM. S3 adds an SDK, credentials and a MinIO test setup for no current need.
+- **D-020:** File paths from user input are the classic storage vulnerability (`../`), and file systems differ on case and reserved names. Random keys avoid all of it and make replace-while-downloading safe.
+- **D-022:** The API origin also serves the auth endpoints; a user-uploaded `.html` opened directly must not run JavaScript there.
 - **D-018:** Volatile functions may change data, and GET requests can be repeated by browsers and caches. Picking overloads by name keeps the rule simple; types would need JSON-to-Postgres type guessing.
 
 ## How to record a decision
