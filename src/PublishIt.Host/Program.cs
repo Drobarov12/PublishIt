@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Cors.Infrastructure;
 using Microsoft.AspNetCore.Diagnostics;
 using Npgsql;
+using PublishIt.Auth;
 using PublishIt.Core;
 using PublishIt.Core.Configuration;
 using PublishIt.Core.Http;
@@ -14,6 +15,7 @@ builder.Services.AddPublishItCore();
 builder.Services.AddPublishItDatabase();
 builder.Services.AddHostedService<StartupTasks>();
 builder.Services.AddPublishItRest(); // after StartupTasks: schema cache loads once migrations are applied
+builder.Services.AddPublishItAuth();
 
 builder.Services.AddCors();
 builder.Services.AddOptions<CorsOptions>().Configure<PublishItOptions>((cors, o) =>
@@ -45,10 +47,12 @@ app.UseExceptionHandler(errorApp => errorApp.Run(async ctx =>
 
 app.UseCors();
 app.UseMiddleware<PublishItAuthMiddleware>();
+app.UseRateLimiter();
 
 app.MapHealthEndpoints();
 app.MapSystemEndpoints();
 app.MapRestEndpoints();
+app.MapAuthEndpoints();
 
 await app.RunAsync();
 return 0;

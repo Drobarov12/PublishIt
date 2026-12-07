@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/PublishIt.Auth/PublishIt.Auth.csproj" />
     <Project Path="src/PublishIt.Core/PublishIt.Core.csproj" />
     <Project Path="src/PublishIt.Database/PublishIt.Database.csproj" />
     <Project Path="src/PublishIt.Host/PublishIt.Host.csproj" />

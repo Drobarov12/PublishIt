@@ -4,6 +4,7 @@
     <ProjectReference Include="..\PublishIt.Core\PublishIt.Core.csproj" />
     <ProjectReference Include="..\PublishIt.Database\PublishIt.Database.csproj" />
     <ProjectReference Include="..\PublishIt.Rest\PublishIt.Rest.csproj" />
+    <ProjectReference Include="..\PublishIt.Auth\PublishIt.Auth.csproj" />
   </ItemGroup>
 
   <PropertyGroup>

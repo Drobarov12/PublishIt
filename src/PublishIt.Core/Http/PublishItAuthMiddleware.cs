@@ -14,9 +14,15 @@ public sealed class PublishItAuthMiddleware(RequestDelegate next, ApiKeys keys, 
         "/rest/v1", "/auth/v1", "/storage/v1", "/realtime/v1", "/system/v1",
     ];
 
+    /// <summary>
+    /// GET routes under a protected prefix that work without an API key. Email links are opened in a browser,
+    /// which can't send headers.
+    /// </summary>
+    public static readonly PathString[] OpenGetPaths = ["/auth/v1/verify"];
+
     public async Task InvokeAsync(HttpContext ctx)
     {
-        if (HttpMethods.IsOptions(ctx.Request.Method) || !IsProtected(ctx.Request.Path))
+        if (HttpMethods.IsOptions(ctx.Request.Method) || !IsProtected(ctx.Request.Path) || IsOpenGet(ctx.Request))
         {
             await next(ctx);
             return;
@@ -69,6 +75,10 @@ public sealed class PublishItAuthMiddleware(RequestDelegate next, ApiKeys keys, 
         ctx.Features.Set(result.Claims);
         await next(ctx);
     }
+
+    private static bool IsOpenGet(HttpRequest request) =>
+        HttpMethods.IsGet(request.Method) &&
+        OpenGetPaths.Any(p => request.Path.Equals(p, StringComparison.OrdinalIgnoreCase));
 
     private static bool IsProtected(PathString path)
     {

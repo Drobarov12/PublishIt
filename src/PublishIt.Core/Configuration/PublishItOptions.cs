@@ -35,11 +35,43 @@ public sealed partial class PublishItOptions
     public bool MigrateOnStart { get; init; } = true;
     public IReadOnlyList<string> CorsOrigins { get; init; } = ["*"];
 
+    // ----- Auth (docs/06-auth.md) -----
+    /// <summary>Default redirect target after email verification. Defaults to <see cref="PublicUrl"/>.</summary>
+    public string? AuthSiteUrlSetting { get; init; }
+    public string AuthSiteUrl => AuthSiteUrlSetting ?? PublicUrl;
+    public bool AuthAutoconfirm { get; init; }
+    public bool AuthSignupEnabled { get; init; } = true;
+    /// <summary>Allowed <c>redirect_to</c> URLs. A trailing <c>*</c> means prefix match.</summary>
+    public IReadOnlyList<string> AuthRedirectAllowlist { get; init; } = [];
+    public int AuthPasswordMinLength { get; init; } = 8;
+    public int AuthRateLimitPerMinute { get; init; } = 30;
+    public int AuthRefreshReuseGraceSeconds { get; init; } = 10;
+    public string? AuthTemplatesPath { get; init; }
+
+    public string? SmtpHost { get; init; }
+    public int SmtpPort { get; init; } = 587;
+    public string? SmtpUser { get; init; }
+    public string? SmtpPass { get; init; }
+    public string SmtpFrom { get; init; } = "PublishIt <noreply@localhost>";
+
     public static PublishItOptions Load(IConfiguration c)
     {
         var d = new PublishItOptions();
         return new PublishItOptions
         {
+            AuthSiteUrlSetting = NullIfEmpty(c["PUBLISHIT_AUTH_SITE_URL"]),
+            AuthAutoconfirm = Bool(c, "PUBLISHIT_AUTH_AUTOCONFIRM", d.AuthAutoconfirm),
+            AuthSignupEnabled = Bool(c, "PUBLISHIT_AUTH_SIGNUP_ENABLED", d.AuthSignupEnabled),
+            AuthRedirectAllowlist = List(c, "PUBLISHIT_AUTH_REDIRECT_ALLOWLIST", d.AuthRedirectAllowlist),
+            AuthPasswordMinLength = Int(c, "PUBLISHIT_AUTH_PASSWORD_MIN_LENGTH", d.AuthPasswordMinLength),
+            AuthRateLimitPerMinute = Int(c, "PUBLISHIT_AUTH_RATE_LIMIT_PER_MINUTE", d.AuthRateLimitPerMinute),
+            AuthRefreshReuseGraceSeconds = Int(c, "PUBLISHIT_AUTH_REFRESH_REUSE_GRACE_SECONDS", d.AuthRefreshReuseGraceSeconds),
+            AuthTemplatesPath = NullIfEmpty(c["PUBLISHIT_AUTH_TEMPLATES_PATH"]),
+            SmtpHost = NullIfEmpty(c["PUBLISHIT_SMTP_HOST"]),
+            SmtpPort = Int(c, "PUBLISHIT_SMTP_PORT", d.SmtpPort),
+            SmtpUser = NullIfEmpty(c["PUBLISHIT_SMTP_USER"]),
+            SmtpPass = NullIfEmpty(c["PUBLISHIT_SMTP_PASS"]),
+            SmtpFrom = Str(c, "PUBLISHIT_SMTP_FROM", d.SmtpFrom),
             PublicUrl = Str(c, "PUBLISHIT_PUBLIC_URL", d.PublicUrl),
             DbHost = Str(c, "PUBLISHIT_DB_HOST", d.DbHost),
             DbPort = Int(c, "PUBLISHIT_DB_PORT", d.DbPort),
@@ -88,6 +120,18 @@ public sealed partial class PublishItOptions
         foreach (var s in RestSchemas)
             if (!IdentifierPattern().IsMatch(s))
                 errors.Add($"PUBLISHIT_REST_SCHEMAS contains an invalid schema name '{s}'.");
+
+        if (AuthPasswordMinLength is < 6 or > 72)
+            errors.Add("PUBLISHIT_AUTH_PASSWORD_MIN_LENGTH must be between 6 and 72.");
+        if (AuthRateLimitPerMinute < 1)
+            errors.Add("PUBLISHIT_AUTH_RATE_LIMIT_PER_MINUTE must be at least 1.");
+        if (AuthRefreshReuseGraceSeconds is < 0 or > 300)
+            errors.Add("PUBLISHIT_AUTH_REFRESH_REUSE_GRACE_SECONDS must be between 0 and 300.");
+        if (!AuthAutoconfirm && SmtpHost is null && !isDevelopment)
+            errors.Add("PUBLISHIT_SMTP_HOST is required to send confirmation emails " +
+                       "(or set PUBLISHIT_AUTH_AUTOCONFIRM=true).");
+        if (!Uri.TryCreate(AuthSiteUrl, UriKind.Absolute, out _))
+            errors.Add("PUBLISHIT_AUTH_SITE_URL (or PUBLISHIT_PUBLIC_URL) must be an absolute URL.");
         return errors;
     }
 

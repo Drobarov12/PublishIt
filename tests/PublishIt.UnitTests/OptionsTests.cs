@@ -13,6 +13,7 @@ public class OptionsTests
         ["PUBLISHIT_JWT_SECRET"] = "a-valid-secret-that-is-long-enough-1234",
         ["PUBLISHIT_DB_ADMIN_PASSWORD"] = "admin",
         ["PUBLISHIT_DB_AUTHENTICATOR_PASSWORD"] = "auth",
+        ["PUBLISHIT_SMTP_HOST"] = "smtp.example.com",
     };
 
     [Fact]
@@ -96,6 +97,31 @@ public class OptionsTests
         var errors = Load(values).Validate(false);
 
         Assert.Equal(valid, errors.Count == 0);
+    }
+
+    [Fact]
+    public void Smtp_is_required_outside_development_unless_autoconfirm()
+    {
+        var values = ValidValues();
+        values.Remove("PUBLISHIT_SMTP_HOST");
+
+        Assert.Contains(Load(values).Validate(false), e => e.Contains("PUBLISHIT_SMTP_HOST"));
+        Assert.Empty(Load(values).Validate(isDevelopment: true));
+
+        values["PUBLISHIT_AUTH_AUTOCONFIRM"] = "true";
+        Assert.Empty(Load(values).Validate(false));
+    }
+
+    [Fact]
+    public void Auth_site_url_defaults_to_public_url()
+    {
+        var values = ValidValues();
+        values["PUBLISHIT_PUBLIC_URL"] = "https://api.example.com";
+
+        Assert.Equal("https://api.example.com", Load(values).AuthSiteUrl);
+
+        values["PUBLISHIT_AUTH_SITE_URL"] = "https://app.example.com";
+        Assert.Equal("https://app.example.com", Load(values).AuthSiteUrl);
     }
 
     [Fact]

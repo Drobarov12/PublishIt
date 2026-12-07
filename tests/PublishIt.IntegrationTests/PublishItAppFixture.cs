@@ -1,7 +1,10 @@
+using System.Collections.Concurrent;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using PublishIt.Auth.Email;
 using PublishIt.Core.Security;
 using Testcontainers.PostgreSql;
 
@@ -19,6 +22,10 @@ public sealed class PublishItAppFixture : IAsyncLifetime
 {
     public const string JwtSecret = "integration-test-secret-integration-test-secret-0001";
     public const string AuthenticatorPassword = "authenticator-test-password";
+    public const string SiteUrl = "http://app.test";
+
+    /// <summary>Every email the app "sends". Tests read confirmation links from here.</summary>
+    public CapturingEmailSender Emails { get; } = new();
 
     private PostgreSqlContainer? _container;
     private string? _createdDatabase;
@@ -72,6 +79,13 @@ public sealed class PublishItAppFixture : IAsyncLifetime
             b.UseSetting("PUBLISHIT_DB_ADMIN_PASSWORD", admin.Password);
             b.UseSetting("PUBLISHIT_DB_AUTHENTICATOR_PASSWORD", AuthenticatorPassword);
             b.UseSetting("PUBLISHIT_JWT_SECRET", JwtSecret);
+            b.UseSetting("PUBLISHIT_PUBLIC_URL", "http://localhost");
+            b.UseSetting("PUBLISHIT_AUTH_SITE_URL", SiteUrl);
+            b.UseSetting("PUBLISHIT_AUTH_REDIRECT_ALLOWLIST", SiteUrl + "/*,myapp://callback");
+            b.UseSetting("PUBLISHIT_SMTP_HOST", "smtp.invalid"); // never used: the sender is replaced below
+            b.UseSetting("PUBLISHIT_AUTH_RATE_LIMIT_PER_MINUTE", "100000");
+            b.UseSetting("PUBLISHIT_AUTH_REFRESH_REUSE_GRACE_SECONDS", "0");
+            b.ConfigureTestServices(services => services.AddSingleton<IEmailSender>(Emails));
         });
 
         // Creating the client starts the host, which runs migrations (StartupTasks).
@@ -138,6 +152,36 @@ public sealed class PublishItAppFixture : IAsyncLifetime
         await using var cmd = new NpgsqlCommand(sql, conn);
         await cmd.ExecuteNonQueryAsync();
     }
+}
+
+/// <summary>Stores emails instead of sending them.</summary>
+public sealed class CapturingEmailSender : IEmailSender
+{
+    private readonly ConcurrentQueue<EmailMessage> _sent = new();
+
+    public IReadOnlyCollection<EmailMessage> Sent => _sent;
+
+    public Task SendAsync(EmailMessage message, CancellationToken ct = default)
+    {
+        _sent.Enqueue(message);
+        return Task.CompletedTask;
+    }
+
+    public IReadOnlyList<EmailMessage> To(string email) =>
+        _sent.Where(m => string.Equals(m.To, email, StringComparison.OrdinalIgnoreCase)).ToList();
+
+    public EmailMessage LastTo(string email) =>
+        To(email).LastOrDefault() ?? throw new InvalidOperationException($"No email sent to {email}");
+
+    /// <summary>The verify link inside an email (the text body contains the plain URL).</summary>
+    public static Uri Link(EmailMessage message)
+    {
+        var line = message.TextBody.Split('\n').First(l => l.Contains("/auth/v1/verify?"));
+        return new Uri(line.Trim());
+    }
+
+    public static string Token(EmailMessage message) =>
+        System.Web.HttpUtility.ParseQueryString(Link(message).Query)["token"]!;
 }
 
 [CollectionDefinition(Name)]
