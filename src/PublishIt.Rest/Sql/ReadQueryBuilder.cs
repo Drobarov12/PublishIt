@@ -13,43 +13,59 @@ public sealed record BuiltSql(string Sql, IReadOnlyList<string> Parameters);
 
 public sealed record BuiltRead(BuiltSql Main, BuiltSql? Count, int Offset, int Limit);
 
+/// <summary>
+/// What to read from instead of the table itself, e.g. a function call <c>"public"."f"(x := $1::int)</c>.
+/// <see cref="Parameters"/> are numbered from $1 and come before the builder's own parameters.
+/// </summary>
+public sealed record SqlSource(string From, IReadOnlyList<string> Parameters);
+
 /// <summary>Builds the SELECT for <c>GET /rest/v1/{table}</c>. See docs/05-rest-api.md, "SQL generation".</summary>
 public sealed class ReadQueryBuilder
 {
     public const int MaxEmbedDepth = 3;
 
     private readonly SchemaSnapshot _schema;
-    private readonly List<string> _params = [];
+    private readonly List<string> _params;
     private int _aliasCounter;
 
-    private ReadQueryBuilder(SchemaSnapshot schema) => _schema = schema;
+    internal ReadQueryBuilder(SchemaSnapshot schema, IEnumerable<string>? initialParams = null)
+    {
+        _schema = schema;
+        _params = [.. initialParams ?? []];
+    }
+
+    internal IReadOnlyList<string> Params => _params;
+
+    /// <summary>JSON aggregate over the rows of <c>_r</c>: an array, or the first row for single-object requests.</summary>
+    internal static string JsonAggregate(bool singleObject) => singleObject
+        ? "(json_agg(_r) -> 0)::text"
+        : "coalesce(json_agg(_r), '[]'::json)::text";
 
     public static BuiltRead Build(SchemaSnapshot schema, DbTable table, ReadRequest request, int maxRows,
-        bool singleObject, bool withCount)
+        bool singleObject, bool withCount, SqlSource? source = null)
     {
         var limit = Math.Min(request.Limit ?? maxRows, maxRows);
+        var from = source?.From ?? Qualified(table);
 
         // The WHERE clause is built twice (main + count) so each query has its own parameter list.
         BuiltSql? count = null;
         if (withCount)
         {
-            var cb = new ReadQueryBuilder(schema);
+            var cb = new ReadQueryBuilder(schema, source?.Parameters);
             var where = cb.Where(table, "t0", request.Filters);
-            count = new BuiltSql($"SELECT count(*) FROM {Qualified(table)} t0{where}", cb._params);
+            count = new BuiltSql($"SELECT count(*) FROM {from} t0{where}", cb._params);
         }
 
-        var b = new ReadQueryBuilder(schema);
+        var b = new ReadQueryBuilder(schema, source?.Parameters);
         var projection = b.Projection(table, "t0", request.Select, depth: 0);
         var mainWhere = b.Where(table, "t0", request.Filters);
         var orderBy = Order(table, "t0", request.Order);
-        var json = singleObject
-            ? "(json_agg(_r) -> 0)::text"
-            : "coalesce(json_agg(_r), '[]'::json)::text";
+        var json = JsonAggregate(singleObject);
 
         var sql = new StringBuilder()
             .Append("SELECT ").Append(json).Append(", count(*) FROM (")
             .Append("SELECT ").Append(projection)
-            .Append(" FROM ").Append(Qualified(table)).Append(" t0")
+            .Append(" FROM ").Append(from).Append(" t0")
             .Append(mainWhere)
             .Append(orderBy)
             .Append(" LIMIT ").Append(limit)
@@ -62,7 +78,7 @@ public sealed class ReadQueryBuilder
 
     // ---------- projection & embeds ----------
 
-    private string Projection(DbTable table, string alias, IReadOnlyList<SelectItem> items, int depth)
+    internal string Projection(DbTable table, string alias, IReadOnlyList<SelectItem> items, int depth)
     {
         var parts = new List<string>();
         foreach (var item in items)
@@ -139,7 +155,7 @@ public sealed class ReadQueryBuilder
 
     // ---------- filters ----------
 
-    private string Where(DbTable table, string alias, IReadOnlyList<FilterNode> filters)
+    internal string Where(DbTable table, string alias, IReadOnlyList<FilterNode> filters)
     {
         if (filters.Count == 0) return "";
         return " WHERE " + string.Join(" AND ", filters.Select(f => Filter(table, alias, f)));
@@ -210,13 +226,13 @@ public sealed class ReadQueryBuilder
 
     // ---------- helpers ----------
 
-    private string P(string value)
+    internal string P(string value)
     {
         _params.Add(value);
         return "$" + _params.Count;
     }
 
-    private static DbColumn Column(DbTable table, string name) =>
+    internal static DbColumn Column(DbTable table, string name) =>
         table.FindColumn(name) ?? throw RestException.BadRequest(
             $"Column '{name}' does not exist in '{table.Name}'",
             hint: $"Available columns: {string.Join(", ", table.Columns.Select(c => c.Name))}");

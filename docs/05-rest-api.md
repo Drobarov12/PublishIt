@@ -36,7 +36,35 @@ DbSession (role + claims) ──▶ Postgres builds JSON ──▶ streamed to r
 | DELETE | `/rest/v1/{table}?filters` | Delete matching rows |
 | POST | `/rest/v1/rpc/{function}` | Call a function with JSON args |
 | GET | `/rest/v1/rpc/{function}?arg=..` | Call a stable/immutable function |
-| GET | `/rest/v1/` | OpenAPI document for the exposed schema |
+| GET | `/rest/v1/` | OpenAPI document for the exposed schema (service_role only, D-017) |
+
+### Writes (D-015, D-016)
+
+- **POST** takes an object or an array of objects. Columns are the union of all keys; a row that leaves a key
+  out gets the column default. Upsert: `Prefer: resolution=merge-duplicates` (update the sent columns) or
+  `ignore-duplicates`, on the primary key or `?on_conflict=col1,col2` (needs a unique constraint).
+- **PATCH** takes one object and needs filters. **DELETE** needs filters. Without filters → 400, except with
+  the service_role key.
+- Responses: POST → 201, PATCH/DELETE → 204 (`return=minimal`, default) or 200 with the rows
+  (`return=representation`, honours `?select=` including embeds). `Content-Range: */N` = affected rows.
+- With `Accept: application/vnd.publishit.object+json` and `return=representation`, a write that touches ≠ 1 row
+  returns 406 and is **rolled back**.
+- RLS: INSERT checks `WITH CHECK`; UPDATE needs `USING` (which rows) and `WITH CHECK` (what they become);
+  `return=representation` and upserts also need a SELECT policy. Rows hidden by RLS are simply not affected (204, `*/0`).
+
+### RPC (D-018)
+
+- `POST /rest/v1/rpc/fn` with `{"arg": value}`: arguments by name, cast to the declared types. JSON arrays
+  become Postgres arrays, objects become composite values (or json/jsonb). Missing arguments use their defaults.
+- `GET /rest/v1/rpc/fn?arg=value` only for STABLE/IMMUTABLE functions (405 otherwise).
+- A function with **one unnamed json/jsonb argument** gets the whole body (handy for bulk imports).
+- Result shape: scalar → the JSON value; `SETOF scalar` → array; one row (composite / OUT args) → object;
+  `SETOF table` / `RETURNS TABLE` → array, and `select`, filters, `order`, `limit`, `Range` and
+  `Prefer: count=exact` work on it like on a table. `void` → 204.
+- Functions run as the caller's role, so RLS applies, unless they are `SECURITY DEFINER`.
+  Errors raised with `RAISE EXCEPTION ... USING HINT` come back as 400 `P0001` with the message and hint.
+- Note: new functions in `public` are executable by anon/authenticated (default privileges, same as Supabase).
+  `REVOKE EXECUTE ... FROM anon` for functions that must not be public.
 
 ## Query grammar
 
@@ -100,7 +128,10 @@ FROM _source _s;
 Postgres builds the JSON, so .NET only streams a string. This is fast and avoids type mapping problems.
 
 Writes use `INSERT ... SELECT FROM json_populate_recordset(null::"public"."todos", $1) RETURNING ...`,
-so the whole JSON body goes in as one parameter and Postgres does the type casting.
+so the whole JSON body goes in as one parameter and Postgres does the type casting. When rows have different
+keys, `jsonb_array_elements` + `CASE WHEN row ? 'col' THEN value ELSE <default from pg_catalog> END` fills
+the gaps. With `return=representation` the write is a CTE (`WITH _w AS (... RETURNING t0.*)`) and the
+normal read projection runs over it, so `?select=` and embeds work on written rows.
 
 ## Safety limits
 
@@ -115,7 +146,12 @@ so the whole JSON body goes in as one parameter and Postgres does the type casti
 | Unknown table | 404 | `PI-REST-404` |
 | Unknown column in select/filter | 400 | `PI-REST-400` |
 | Single object requested but 0/many rows | 406 | `PI-REST-406` |
-| RLS denies an insert | 403 | `42501` |
+| RLS denies an insert | 403 (401 for anon) | `42501` |
+| Unique / foreign key violation | 409 | `23505` / `23503` |
+| Bad value for a column type | 400 | `22P02` |
+| PATCH/DELETE without filters | 400 | `PI-REST-400` |
+| GET on a volatile function | 405 | `PI-REST-405` |
+| Function overloads can't be told apart | 300 | `PI-REST-300` |
 
 ## Later
 Nested embeds, JSON path filters, full-text search, aggregates, `Prefer: tx=rollback`, CSV output,

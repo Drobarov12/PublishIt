@@ -20,6 +20,10 @@ Status: **Decided** · **Proposed** (recommendation, waiting for confirmation) �
 | D-012 | Moving the existing Supabase project | **Decided** 2026-12-06 | The new app version migrates each user **on their next login**: it creates the PublishIt account with the password it has at that moment, then uploads the user's local data. No hash export, no server-side import tool | [15](15-migration-from-supabase.md) |
 | D-013 | DB admin connection | **Decided by Claude** 2026-12-06 (review) | The admin pool logs in as a **superuser** (default `postgres`). Migrations create the API roles and the authenticator password is synced from config at startup. No init script | [03](03-database.md) |
 | D-014 | API key generation | **Decided by Claude** 2026-12-06 (review) | If not configured, anon/service keys are derived **deterministically** from the JWT secret (fixed iat/exp), so nothing needs storing. Print them with `dotnet run -- keys`. Rotating the secret rotates the keys | [04](04-request-pipeline.md) |
+| D-015 | REST write semantics | **Decided by Claude** 2026-12-07 (review) | `return=minimal` is the default (201/204, no body, `Content-Range: */N` with the affected count). PATCH/DELETE without filters → 400 unless service_role. `order`/`limit` on writes → 400. A single-object `Accept` with ≠1 written row → 406 **and the write is rolled back** | [05](05-rest-api.md) |
+| D-016 | Bulk insert with different keys per row | **Decided by Claude** 2026-12-07 (review) | Columns = union of all keys. A row that leaves a key out gets the **column default** (identity → next sequence value), not NULL | [05](05-rest-api.md) |
+| D-017 | OpenAPI document | **Decided by Claude** 2026-12-07 (review) | `GET /rest/v1/` needs the **service_role** key (403 otherwise). It lists every table and function, so it is not public | [05](05-rest-api.md) |
+| D-018 | RPC rules | **Decided by Claude** 2026-12-07 (review) | Arguments by name; overload chosen by argument names. `GET` only for STABLE/IMMUTABLE functions (405 otherwise). A function with one **unnamed** json/jsonb argument receives the whole body. Functions run as the caller (RLS applies) unless declared SECURITY DEFINER | [05](05-rest-api.md) |
 
 
 ## Notes on the reasoning
@@ -30,6 +34,9 @@ Status: **Decided** · **Proposed** (recommendation, waiting for confirmation) �
 - **D-008/D-009:** The simplest model that works. Key rotation and asymmetric keys go in the backlog.
 - **D-013:** Event triggers, BYPASSRLS roles and replication all need superuser-level rights, and Supabase's `supabase_admin` is a superuser too. A separate least-privilege admin role would add setup steps without real security gain for a single-project self-host.
 - **D-014:** Generating random keys would need storage (a file or table) and a way to show them later. Deterministic keys avoid both.
+- **D-015:** `return=minimal` avoids `RETURNING`, which needs a SELECT policy too, so insert-only tables (for example a feedback form) work. Rolling back on 406 means a client asking for "exactly one row" never changes more than it expected.
+- **D-016:** PostgREST's default turns a missing key into NULL, which breaks NOT NULL columns with defaults and surprises users. The defaults come from `pg_catalog`, so no user text reaches the SQL. Cost: rows with different keys use a slightly slower `jsonb` path. In a bulk **upsert**, a left-out key also updates an existing row to the default, so send the same keys in every row.
+- **D-018:** Volatile functions may change data, and GET requests can be repeated by browsers and caches. Picking overloads by name keeps the rule simple; types would need JSON-to-Postgres type guessing.
 
 ## How to record a decision
 
