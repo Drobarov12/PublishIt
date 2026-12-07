@@ -10,6 +10,7 @@ COPY src/PublishIt.Rest/PublishIt.Rest.csproj src/PublishIt.Rest/
 COPY src/PublishIt.Auth/PublishIt.Auth.csproj src/PublishIt.Auth/
 COPY src/PublishIt.Storage/PublishIt.Storage.csproj src/PublishIt.Storage/
 COPY src/PublishIt.Realtime/PublishIt.Realtime.csproj src/PublishIt.Realtime/
+COPY src/PublishIt.Studio/PublishIt.Studio.csproj src/PublishIt.Studio/
 COPY src/PublishIt.Host/PublishIt.Host.csproj src/PublishIt.Host/
 # ^ When adding a new src/ project, add its .csproj above (restore runs before the full source copy, for layer caching).
 RUN dotnet restore src/PublishIt.Host/PublishIt.Host.csproj

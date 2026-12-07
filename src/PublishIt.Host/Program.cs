@@ -10,6 +10,8 @@ using PublishIt.Host;
 using PublishIt.Realtime;
 using PublishIt.Rest;
 using PublishIt.Storage;
+using PublishIt.Studio;
+using PublishIt.Studio.Meta;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -20,6 +22,7 @@ builder.Services.AddPublishItRest(); // after StartupTasks: schema cache loads o
 builder.Services.AddPublishItAuth();
 builder.Services.AddPublishItStorage();
 builder.Services.AddPublishItRealtime(); // after StartupTasks: the publication comes from a migration
+builder.Services.AddPublishItStudio();
 
 builder.Services.AddCors();
 builder.Services.AddOptions<CorsOptions>().Configure<PublishItOptions>((cors, o) =>
@@ -51,6 +54,8 @@ app.UseExceptionHandler(errorApp => errorApp.Run(async ctx =>
 
 app.UseCors();
 app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(30) });
+app.UseMiddleware<StudioMiddleware>(); // may rewrite /studio/api/proxy/* paths, so it runs before routing
+app.UseRouting();
 app.UseMiddleware<PublishItAuthMiddleware>();
 app.UseRateLimiter();
 
@@ -60,6 +65,8 @@ app.MapRestEndpoints();
 app.MapAuthEndpoints();
 app.MapStorageEndpoints();
 app.MapRealtimeEndpoints();
+app.MapMetaEndpoints();
+app.MapStudioEndpoints();
 
 await app.RunAsync();
 return 0;

@@ -23,12 +23,18 @@ public sealed class PublishItAppFixture : IAsyncLifetime
     public const string JwtSecret = "integration-test-secret-integration-test-secret-0001";
     public const string AuthenticatorPassword = "authenticator-test-password";
     public const string SiteUrl = "http://app.test";
+    public const string StudioUser = "admin";
+    public const string StudioPassword = "studio-test-password-123";
 
     /// <summary>Every email the app "sends". Tests read confirmation links from here.</summary>
     public CapturingEmailSender Emails { get; } = new();
 
     /// <summary>Disk backend directory of this test run.</summary>
     public string StoragePath { get; } = Path.Combine(Path.GetTempPath(), "publishit-it-" + Guid.NewGuid().ToString("N")[..12]);
+
+    /// <summary>A fake "built" Studio app: index.html and one hashed asset. A file next to it must never be served.</summary>
+    public string StudioRoot { get; } = Path.Combine(Path.GetTempPath(), "publishit-studio-" + Guid.NewGuid().ToString("N")[..12]);
+    public string StudioDist => Path.Combine(StudioRoot, "dist");
 
     private PostgreSqlContainer? _container;
     private string? _createdDatabase;
@@ -72,6 +78,11 @@ public sealed class PublishItAppFixture : IAsyncLifetime
 
         AdminConnectionString = admin.ConnectionString;
 
+        Directory.CreateDirectory(Path.Combine(StudioDist, "assets"));
+        await File.WriteAllTextAsync(Path.Combine(StudioDist, "index.html"), "<!doctype html><title>Studio</title>");
+        await File.WriteAllTextAsync(Path.Combine(StudioDist, "assets", "app-abc123.js"), "console.log('studio')");
+        await File.WriteAllTextAsync(Path.Combine(StudioRoot, "secret.txt"), "must not be served");
+
         Factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
         {
             b.UseEnvironment("Testing");
@@ -89,6 +100,9 @@ public sealed class PublishItAppFixture : IAsyncLifetime
             b.UseSetting("PUBLISHIT_AUTH_RATE_LIMIT_PER_MINUTE", "100000");
             b.UseSetting("PUBLISHIT_AUTH_REFRESH_REUSE_GRACE_SECONDS", "0");
             b.UseSetting("PUBLISHIT_STORAGE_PATH", StoragePath);
+            b.UseSetting("PUBLISHIT_STUDIO_USERNAME", StudioUser);
+            b.UseSetting("PUBLISHIT_STUDIO_PASSWORD", StudioPassword);
+            b.UseSetting("PUBLISHIT_STUDIO_DIST_PATH", StudioDist);
             b.ConfigureTestServices(services => services.AddSingleton<IEmailSender>(Emails));
         });
 
@@ -108,6 +122,8 @@ public sealed class PublishItAppFixture : IAsyncLifetime
             await _container.DisposeAsync();
         if (Directory.Exists(StoragePath))
             Directory.Delete(StoragePath, recursive: true);
+        if (Directory.Exists(StudioRoot))
+            Directory.Delete(StudioRoot, recursive: true);
     }
 
     /// <summary>Runs SQL as the admin (superuser) on the test database.</summary>

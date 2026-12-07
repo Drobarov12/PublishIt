@@ -11,7 +11,7 @@ public sealed class PublishItAuthMiddleware(RequestDelegate next, ApiKeys keys, 
 {
     public static readonly PathString[] ProtectedPrefixes =
     [
-        "/rest/v1", "/auth/v1", "/storage/v1", "/realtime/v1", "/system/v1",
+        "/rest/v1", "/auth/v1", "/storage/v1", "/realtime/v1", "/system/v1", "/meta/v1",
     ];
 
     /// <summary>

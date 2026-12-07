@@ -65,6 +65,17 @@ public sealed partial class PublishItOptions
     public bool RealtimeEnabled { get; init; } = true;
     public int RealtimeMaxConnections { get; init; } = 1000;
 
+    // ----- Studio (docs/10-studio.md) -----
+    /// <summary>Studio is served only if this is true AND a username and password are set (D-025).</summary>
+    public bool StudioEnabled { get; init; } = true;
+    public string? StudioUsername { get; init; }
+    public string? StudioPassword { get; init; }
+    /// <summary>Directory with the built Studio app (index.html + assets). Default: <c>studio</c> next to the binaries.</summary>
+    public string? StudioDistPath { get; init; }
+
+    /// <summary>True when Studio can be used: enabled and credentials configured.</summary>
+    public bool StudioActive => StudioEnabled && StudioUsername is not null && StudioPassword is not null;
+
     public static PublishItOptions Load(IConfiguration c)
     {
         var d = new PublishItOptions();
@@ -87,6 +98,10 @@ public sealed partial class PublishItOptions
             StorageMaxFileSize = Size(c, "PUBLISHIT_STORAGE_MAX_FILE_SIZE", d.StorageMaxFileSize),
             RealtimeEnabled = Bool(c, "PUBLISHIT_REALTIME_ENABLED", d.RealtimeEnabled),
             RealtimeMaxConnections = Int(c, "PUBLISHIT_REALTIME_MAX_CONNECTIONS", d.RealtimeMaxConnections),
+            StudioEnabled = Bool(c, "PUBLISHIT_STUDIO_ENABLED", d.StudioEnabled),
+            StudioUsername = NullIfEmpty(c["PUBLISHIT_STUDIO_USERNAME"]),
+            StudioPassword = NullIfEmpty(c["PUBLISHIT_STUDIO_PASSWORD"]),
+            StudioDistPath = NullIfEmpty(c["PUBLISHIT_STUDIO_DIST_PATH"]),
             PublicUrl = Str(c, "PUBLISHIT_PUBLIC_URL", d.PublicUrl),
             DbHost = Str(c, "PUBLISHIT_DB_HOST", d.DbHost),
             DbPort = Int(c, "PUBLISHIT_DB_PORT", d.DbPort),
@@ -147,6 +162,10 @@ public sealed partial class PublishItOptions
                        "(or set PUBLISHIT_AUTH_AUTOCONFIRM=true).");
         if (RealtimeMaxConnections < 1)
             errors.Add("PUBLISHIT_REALTIME_MAX_CONNECTIONS must be at least 1.");
+        if (StudioEnabled && StudioPassword is { Length: < 12 })
+            errors.Add("PUBLISHIT_STUDIO_PASSWORD must be at least 12 characters (Studio has full database access).");
+        if (StudioEnabled && (StudioUsername is null) != (StudioPassword is null))
+            errors.Add("Set both PUBLISHIT_STUDIO_USERNAME and PUBLISHIT_STUDIO_PASSWORD, or neither (Studio off).");
         if (StorageMaxFileSize < 1)
             errors.Add("PUBLISHIT_STORAGE_MAX_FILE_SIZE must be positive.");
         if (!Uri.TryCreate(AuthSiteUrl, UriKind.Absolute, out _))

@@ -33,7 +33,18 @@ public sealed class DbDataSources : IAsyncDisposable
             Password = o.DbAdminPassword,
             ApplicationName = "publishit-realtime",
         }.ConnectionString;
+        SqlEditorConnectionString = new NpgsqlConnectionStringBuilder(ReplicationConnectionString)
+        {
+            ApplicationName = "publishit-studio-sql",
+            Pooling = false,
+        }.ConnectionString;
     }
+
+    /// <summary>
+    /// Admin credentials without pooling, for the Studio SQL editor: whatever session state a query leaves behind
+    /// (SET role, search_path, temp tables, an open transaction) dies with its own connection.
+    /// </summary>
+    public string SqlEditorConnectionString { get; }
 
     private static NpgsqlDataSource Build(PublishItOptions o, string user, string password, int maxPool, string appName)
     {
